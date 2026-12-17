@@ -100,6 +100,7 @@
 		reset-names = "srst_a", "srst_h";
 		power-domains = <&power RK3568_PD_NPU>;
 		operating-points-v2 = <&npu_opp_table>;
+		iommus = <&rknpu_mmu>;
 		rknpu-supply = <&vdd_npu>;
 		status = "okay";
 	};
@@ -107,7 +108,7 @@
 	/*
 	 * IOMMU for NPU — disabled for now
 	 */
-	iommu@fde4b000 {
+	rknpu_mmu: iommu@fde4b000 {
 		compatible = "rockchip,rk3568-iommu";
 		reg = <0x00 0xfde4b000 0x00 0x40>;
 		interrupts = <GIC_SPI 151 IRQ_TYPE_LEVEL_HIGH>;
@@ -116,7 +117,7 @@
 		clock-names = "aclk", "iface";
 		power-domains = <&power RK3568_PD_NPU>;
 		#iommu-cells = <0>;
-		status = "disabled";
+		status = "okay";
 	};
 };
 
