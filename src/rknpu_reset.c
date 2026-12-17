@@ -105,18 +105,24 @@ int rknpu_soft_reset(struct rknpu_device *rknpu_dev)
 	unsigned long flags;
 	int ret = 0, i = 0;
 
-	if (rknpu_dev->bypass_soft_reset) {
-		LOG_WARN("bypass soft reset\n");
-		return -EOPNOTSUPP;
-	}
+	/*
+	 * Freeze dispatch before attempting reset ownership. Even lock
+	 * contention or an explicit reset bypass must not reopen scheduling
+	 * while the caller is handling a timed-out job.
+	 */
+	spin_lock_irqsave(&rknpu_dev->irq_lock, flags);
+	WRITE_ONCE(rknpu_dev->soft_reseting, true);
+	spin_unlock_irqrestore(&rknpu_dev->irq_lock, flags);
 
 	if (!mutex_trylock(&rknpu_dev->reset_lock))
 		return -EBUSY;
 
-	/* Serialize the dispatch gate with queue insertion and job claiming. */
-	spin_lock_irqsave(&rknpu_dev->irq_lock, flags);
-	WRITE_ONCE(rknpu_dev->soft_reseting, true);
-	spin_unlock_irqrestore(&rknpu_dev->irq_lock, flags);
+	if (rknpu_dev->bypass_soft_reset) {
+		LOG_WARN("bypass soft reset; dispatch remains frozen\n");
+		mutex_unlock(&rknpu_dev->reset_lock);
+		return -EOPNOTSUPP;
+	}
+
 	mutex_lock(&rknpu_dev->domain_lock);
 
 	msleep(100);
