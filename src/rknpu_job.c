@@ -652,6 +652,10 @@ static void rknpu_job_abort(struct rknpu_job *job)
 
 	rknpu_job_detach(job);
 	rknpu_job_iommu_domain_put(job);
+	if (job->fence) {
+		dma_fence_set_error(job->fence, job->ret);
+		dma_fence_signal(job->fence);
+	}
 	rknpu_job_cleanup(job);
 
 	if (reset_required) {
@@ -823,8 +827,10 @@ static void rknpu_job_timeout_clean(struct rknpu_device *rknpu_dev,
 			rknpu_job_detach(job);
 			/* Drop the job's domain reference before reopening dispatch. */
 			rknpu_job_iommu_domain_put(job);
-			if (job->fence)
+			if (job->fence) {
+				dma_fence_set_error(job->fence, job->ret);
 				dma_fence_signal(job->fence);
+			}
 			if (job->flags & RKNPU_JOB_ASYNC)
 				schedule_work(&job->cleanup_work);
 			else
