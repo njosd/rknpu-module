@@ -15,9 +15,19 @@
 #include <linux/dma-buf.h>
 #include <linux/iommu.h>
 #include <linux/pfn.h>
+#include <linux/pfn_t.h>
 #include <linux/version.h>
 #include <asm/cacheflush.h>
 #include <linux/vmalloc.h>
+
+/* Linux 6.1 predates the vm_flags_set/clear helpers. */
+#if KERNEL_VERSION(6, 3, 0) <= LINUX_VERSION_CODE
+#define rknpu_vm_flags_set(vma, flags) vm_flags_set((vma), (flags))
+#define rknpu_vm_flags_clear(vma, flags) vm_flags_clear((vma), (flags))
+#else
+#define rknpu_vm_flags_set(vma, flags) ((vma)->vm_flags |= (flags))
+#define rknpu_vm_flags_clear(vma, flags) ((vma)->vm_flags &= ~(flags))
+#endif
 
 #if KERNEL_VERSION(5, 10, 0) <= LINUX_VERSION_CODE
 #include <linux/dma-map-ops.h>
@@ -1021,7 +1031,7 @@ static int rknpu_gem_mmap_pages(struct rknpu_gem_object *rknpu_obj,
 	struct drm_device *drm = rknpu_obj->base.dev;
 	int ret = -EINVAL;
 
-	vm_flags_set(vma, VM_MIXEDMAP);
+	rknpu_vm_flags_set(vma, VM_MIXEDMAP);
 
 	ret = __vm_map_pages(vma, rknpu_obj->pages, rknpu_obj->num_pages,
 			     vma->vm_pgoff);
@@ -1185,8 +1195,8 @@ static int rknpu_gem_mmap_buffer(struct rknpu_gem_object *rknpu_obj,
 	 * vm_pgoff (used as a fake buffer offset by DRM) to 0 as we want to map
 	 * the whole buffer.
 	 */
-	vm_flags_set(vma, VM_DONTCOPY | VM_DONTEXPAND | VM_DONTDUMP | VM_IO);
-	vm_flags_clear(vma, VM_PFNMAP);
+	rknpu_vm_flags_set(vma, VM_DONTCOPY | VM_DONTEXPAND | VM_DONTDUMP | VM_IO);
+	rknpu_vm_flags_clear(vma, VM_PFNMAP);
 	vma->vm_pgoff = 0;
 
 	vm_size = vma->vm_end - vma->vm_start;
@@ -1310,7 +1320,7 @@ vm_fault_t rknpu_gem_fault(struct vm_fault *vmf)
 	}
 
 	pfn = page_to_pfn(rknpu_obj->pages[page_offset]);
-	return vmf_insert_mixed(vma, vmf->address, pfn);
+	return vmf_insert_mixed(vma, vmf->address, __pfn_to_pfn_t(pfn, PFN_DEV));
 }
 #elif KERNEL_VERSION(4, 14, 0) <= LINUX_VERSION_CODE
 int rknpu_gem_fault(struct vm_fault *vmf)
