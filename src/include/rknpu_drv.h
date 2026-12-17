@@ -127,6 +127,8 @@ struct rknpu_device {
 	struct mutex reset_lock;
 	struct mutex domain_lock;
 	struct rknpu_subcore_data subcore_datas[RKNPU_MAX_CORES];
+	int irqs[RKNPU_MAX_CORES];
+	bool irq_requested[RKNPU_MAX_CORES];
 	const struct rknpu_config *config;
 	void __iomem *bw_priority_base;
 	struct rknpu_fence_context *fence_ctx;
