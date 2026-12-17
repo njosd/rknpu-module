@@ -815,6 +815,8 @@ static void rknpu_job_timeout_clean(struct rknpu_device *rknpu_dev,
 				break;
 
 			rknpu_job_detach(job);
+			/* Drop the job's domain reference before reopening dispatch. */
+			rknpu_job_iommu_domain_put(job);
 			if (job->fence)
 				dma_fence_signal(job->fence);
 			if (job->flags & RKNPU_JOB_ASYNC)
