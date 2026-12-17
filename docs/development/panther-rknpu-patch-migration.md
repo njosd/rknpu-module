@@ -79,3 +79,24 @@ This section separates lifecycle work from the legacy Linux 6.1 compatibility pa
 ### Migration closeout rule
 
 Only legacy Panther driver-source copies that are fully represented and validated in the driver repository may later be retired. Keep Panther board DTS, platform clock/power/IOMMU descriptions, kernel-side patches, build integration and source/design reports as platform/history assets. Keep A3b review itself deferred until the migration inventory and NB build validation are closed.
+
+
+### RK3566 single-core scope decision (2026-12-17)
+
+The Panther X2 target is RK3566 with one NPU core and one NPU IRQ (num_irqs=1, core_mask=0x1), as recorded in the Panther NPU project README and target configuration. This is the acceptance scope for Panther-specific fixes. The generic driver may retain support for other SoCs; multi-core branches are not to be removed globally merely because Panther does not use them.
+
+| Item | Decision for Panther RK3566 | Reason / boundary |
+|---|---|---|
+| A1 shared-IRQ validity check | Keep | A real IRQ entry-path correctness fix; applies to the single shared IRQ too. |
+| A2a IOMMU domain reference ownership | Keep existing one-time ownership/release protection | Resource lifetime is relevant to the single-core path. Do not add unrelated generic reference machinery. |
+| Synchronous submit-argument privatization | Conditional; not a standalone migration task | The normal synchronous ioctl waits before returning, so a copy is not justified solely by the current borrowed-pointer observation. A durable snapshot is required only if a job can outlive the ioctl (for example, a reset-failure quarantine path); otherwise avoid copying the whole argument structure. |
+| A2b multi-core peer-slot / peer-queue cleanup | Exclude from Panther-specific repair | num_irqs=1 and core_mask=0x1; peer-core traversal is not a Panther runtime path. Keep generic code only where needed for other supported SoCs. |
+| A2b single-core timeout/abort ownership | Keep as a required correctness task | The core0 job slot, todo list, task accounting, IRQ completion race and domain reference still need one safe terminal cleanup path. Do not equate removal of multi-core loops with completion of A2. |
+| A3a full recovery state machine, saved IRQ registry, generic dispatch-inflight framework | Defer / remove from current minimum patch scope unless a concrete single-core race requires a piece | Do not implement the entire design by default. The minimum required gate must close the observed abort/slot-clear to reset/freeze window and prevent a queued job from starting during recovery. |
+| A3 reset result and fail-closed behavior | Keep the minimum necessary part | A reset that was bypassed, skipped due to lock contention, or failed must not be reported as successful; failed reset/IOMMU restore must not reopen scheduling or free resources still potentially used by DMA. |
+| A3b existing reset/IOMMU code | Keep as current driver baseline; review only when required by migration evidence | Do not duplicate or broaden it during this migration. |
+| A4 broad sync/NONBLOCK unification | Defer | No broad refactor. Fix only a demonstrated path needed by the selected single-core lifecycle. |
+
+The controlling minimal sequence is: close the valid single-core IRQ entry; prevent new dispatch while abort/recovery owns the device; detach the affected core0 job and account for its queue/slot/task state exactly once; wait for an already-running IRQ handler where required; perform and check reset/IOMMU restoration; release job/domain/task resources only when hardware access is known to be stopped. If recovery cannot be proven safe, remain fail-closed and retain any resources that may still be DMA-referenced.
+
+This decision retires design scope, not generic driver support or historical evidence. Do not delete old reports, commits, or patch files as part of this decision. Any legacy active patch/script retirement remains gated on the exact NB 6.1.194 module build and reference search.
