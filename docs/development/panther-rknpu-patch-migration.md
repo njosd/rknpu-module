@@ -154,3 +154,12 @@ Reference search was completed for the four legacy patch names, the GEM compatib
 - Panther DTS, platform clock/power/IOMMU descriptions, kernel-side patches and Armbian system integration remain active platform-owned assets and are not part of this retirement.
 
 Repository closeout is therefore documentation/workflow synchronized. No source patch or historical report was deleted.
+
+## Final source-build checkpoint and scope freeze (2026-12-17)
+
+- Latest candidate head: `e092d9baf8d01828e42e6a1729c83dce78362c7d`.
+- Exact NB #44 / Linux `6.1.194-legacy-rockchip64` module build passed in [Run 49999922032](https://github.com/njosd/panther-x2-armbian/actions/runs/49999922032), job `154123461124`. The job log confirms it checked out the exact head above. Kbuild prepare, module build, modpost, AArch64 ELF and vermagic checks, and artifact upload completed successfully.
+- Module SHA-256: `da5fdbcbb98d1625bcbe3816f4c544c46200199ec2dedaf5a8a63502a996e36e`. Artifact: [17090473998](https://github.com/njosd/panther-x2-armbian/actions/runs/49999922032/artifacts/17090473998).
+- This closes the **source compile acceptance gate** for the current candidate. It does not validate module loading, probe, inference, timeout recovery, IRQ/reset concurrency, or hardware reset behavior.
+- **Scope frozen:** no further speculative race-hardening, generalized recovery framework, multicore Panther-specific work, broad sync/NONBLOCK redesign, or unrelated cleanup. Reopen a source change only when a concrete RK3566 single-core execution path or reproducible build/runtime evidence demonstrates a correctness defect, and prefer the smallest fix on that path.
+- Preserve the candidate as a Draft PR. Do not merge, install, load, or deploy it under this source-only validation phase. Device validation remains a separately authorized phase.
