@@ -1,6 +1,6 @@
 # A3b IOMMU fail-closed and soft-reset recovery review
 
-Status: scoped implementation committed on the development branch; source-level review is in progress; build and runtime validation are pending.
+Status: scoped implementation committed; first CI module build passed against the workflow's current DietPi edge headers; target-kernel compatibility and runtime validation remain pending.
 
 Target branch: `work/a3b-iommu-fail-closed-20261217`
 Base: `d54da0ea6c2e9fe86b1fef9472a3943dc65edd89`
@@ -79,7 +79,27 @@ Add fast rejection in `rknpu_submit()` for `iommu_faulted` (`-EIO`) and `soft_re
 
 ## Review evidence and validation status
 
+### Source review
+
 - The six relevant source files on this branch were fetched and their blob SHAs matched the previously reviewed upstream base files. The five implementation files therefore start from the reviewed source versions.
 - Linux IOMMU core behavior was reviewed against upstream Linux v6.1.194: after a failed attach, the core does not automatically restore the driver's previous custom domain. The driver's explicit source-domain reattach attempt is therefore intentional. The exact NB 6.1.194 tree has not yet been fully diffed against that upstream implementation.
 - Lock-order review found no reverse `domain_lock` acquisition in the reviewed reset call paths. `rknpu_iommu_domain_put()` does not acquire `domain_lock`, so the reset lock hold does not prevent outstanding job references from being returned.
-- The five implementation files have now been changed on the target branch. Source blobs were re-fetched for a first-pass review; no compile, `git apply --check`, CI build, or runtime test has yet been completed. Treat this as an in-progress patch, not a validated release.
+
+### CI build — passed, with a kernel-baseline limitation
+
+- Workflow run: [Build rknpu.ko #2](https://github.com/njosd/rknpu-module/actions/runs/49967415976)
+- Commit built: `7f5e4eab18a32965bdb7f0b03936fc7715e60104`
+- Job: `Build (edge-rockchip64)`, completed successfully.
+- The build compiled all module objects, linked `rknpu.ko`, and completed `modinfo`.
+- Actual headers installed by the workflow: `7.3.8-edge-rockchip64` (DietPi package `27.02.0-trunk-dietpi1`).
+- Artifact: `rknpu-7.3.8-edge-rockchip64`, 988,403 bytes; SHA-256 `ccc88d846dfdf525e8bc2a1d973d00ef84d9bb3c42e04506c275e908f616cae7`.
+- Non-fatal log notices: compiler identity strings differ although both report GCC 13.3.0; BTF generation was skipped because `vmlinux` was unavailable.
+- **Limitation:** this is not a build against Panther X2's current `6.1.194` kernel or the intended `6.18` line. The workflow currently installs a moving DietPi edge header package, so this run proves compilation against the retrieved 7.3.8 headers only.
+
+### Still pending
+
+- Build against the exact Panther X2 target kernel headers/source baseline (currently 6.1.194 for the installed system, with 6.18 compatibility to be evaluated separately).
+- `git apply --check` against the exact intended source baseline, if the patch is to be transplanted to a separate kernel tree.
+- Module load and runtime behavior on Panther X2, including repeated inference and the soft-reset recovery scenario.
+
+Do not treat the successful CI run as target-kernel compatibility or runtime validation. Keep the PR in Draft until the target baseline and subsequent review are complete.
