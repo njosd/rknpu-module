@@ -145,6 +145,11 @@ int rknpu_soft_reset(struct rknpu_device *rknpu_dev, bool require_idle)
 	if (!rknpu_dev->srsts || rknpu_dev->num_srsts <= 0) {
 		LOG_DEV_ERROR(rknpu_dev->dev,
 			      "cannot soft reset without complete reset controls\n");
+		if (require_idle) {
+			spin_lock_irqsave(&rknpu_dev->irq_lock, flags);
+			WRITE_ONCE(rknpu_dev->soft_reseting, false);
+			spin_unlock_irqrestore(&rknpu_dev->irq_lock, flags);
+		}
 		return -ENODEV;
 	}
 
