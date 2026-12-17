@@ -110,7 +110,8 @@ int rknpu_soft_reset(struct rknpu_device *rknpu_dev)
 	if (!mutex_trylock(&rknpu_dev->reset_lock))
 		return 0;
 
-	rknpu_dev->soft_reseting = true;
+	WRITE_ONCE(rknpu_dev->soft_reseting, true);
+	mutex_lock(&rknpu_dev->domain_lock);
 
 	msleep(100);
 
@@ -134,23 +135,41 @@ int rknpu_soft_reset(struct rknpu_device *rknpu_dev)
 	if (ret) {
 		LOG_DEV_ERROR(rknpu_dev->dev,
 			      "failed to soft reset for rknpu: %d\n", ret);
+		mutex_unlock(&rknpu_dev->domain_lock);
 		mutex_unlock(&rknpu_dev->reset_lock);
 		return ret;
 	}
 
-	if (rknpu_dev->iommu_en)
+	if (rknpu_dev->iommu_en) {
 		domain = iommu_get_domain_for_dev(rknpu_dev->dev);
+		if (!domain) {
+			LOG_DEV_ERROR(rknpu_dev->dev,
+				      "failed to get iommu domain during reset\n");
+			WRITE_ONCE(rknpu_dev->iommu_faulted, true);
+			mutex_unlock(&rknpu_dev->domain_lock);
+			mutex_unlock(&rknpu_dev->reset_lock);
+			return -ENODEV;
+		}
 
-	if (domain) {
 		iommu_detach_device(domain, rknpu_dev->dev);
-		iommu_attach_device(domain, rknpu_dev->dev);
+		ret = iommu_attach_device(domain, rknpu_dev->dev);
+		if (ret) {
+			LOG_DEV_ERROR(rknpu_dev->dev,
+				      "failed to reattach iommu domain during reset: %d\n",
+				      ret);
+			WRITE_ONCE(rknpu_dev->iommu_faulted, true);
+			mutex_unlock(&rknpu_dev->domain_lock);
+			mutex_unlock(&rknpu_dev->reset_lock);
+			return ret;
+		}
 	}
 
-	rknpu_dev->soft_reseting = false;
+	WRITE_ONCE(rknpu_dev->soft_reseting, false);
 
 	if (rknpu_dev->config->state_init != NULL)
 		rknpu_dev->config->state_init(rknpu_dev);
 
+	mutex_unlock(&rknpu_dev->domain_lock);
 	mutex_unlock(&rknpu_dev->reset_lock);
 #endif
 
