@@ -663,35 +663,43 @@ static inline irqreturn_t rknpu_irq_handler(int irq, void *data, int core_index)
 	struct rknpu_subcore_data *subcore_data = NULL;
 	struct rknpu_job *job = NULL;
 	uint32_t status = 0;
+	uint32_t raw_status = 0;
+	uint32_t task_counter = 0;
+	uint32_t required_mask = 0;
 	unsigned long flags;
 
 	subcore_data = &rknpu_dev->subcore_datas[core_index];
 
 	spin_lock_irqsave(&rknpu_dev->irq_lock, flags);
 	job = subcore_data->job;
+	status = REG_READ(RKNPU_OFFSET_INT_STATUS);
+	if (!status) {
+		spin_unlock_irqrestore(&rknpu_dev->irq_lock, flags);
+		return IRQ_NONE;
+	}
 	if (!job) {
 		spin_unlock_irqrestore(&rknpu_dev->irq_lock, flags);
 		REG_WRITE(RKNPU_INT_CLEAR, RKNPU_OFFSET_INT_CLEAR);
 		rknpu_job_next(rknpu_dev, core_index);
 		return IRQ_HANDLED;
 	}
-	job->irq_entry[core_index] = true;
-	spin_unlock_irqrestore(&rknpu_dev->irq_lock, flags);
-
-	status = REG_READ(RKNPU_OFFSET_INT_STATUS);
-
-	job->int_status[core_index] = status;
-
-	if (rknpu_fuzz_status(status) != job->int_mask[core_index]) {
+	required_mask = job->int_mask[core_index];
+	if (rknpu_fuzz_status(status) != required_mask) {
+		raw_status = REG_READ(RKNPU_OFFSET_INT_RAW_STATUS);
+		task_counter =
+			(REG_READ(rknpu_dev->config->pc_task_status_offset) &
+			 rknpu_dev->config->pc_task_number_mask);
+		spin_unlock_irqrestore(&rknpu_dev->irq_lock, flags);
 		LOG_ERROR(
 			"invalid irq status: %#x, raw status: %#x, require mask: %#x, task counter: %#x\n",
-			status, REG_READ(RKNPU_OFFSET_INT_RAW_STATUS),
-			job->int_mask[core_index],
-			(REG_READ(rknpu_dev->config->pc_task_status_offset) &
-			 rknpu_dev->config->pc_task_number_mask));
+			status, raw_status, required_mask, task_counter);
 		REG_WRITE(RKNPU_INT_CLEAR, RKNPU_OFFSET_INT_CLEAR);
 		return IRQ_HANDLED;
 	}
+
+	job->irq_entry[core_index] = true;
+	job->int_status[core_index] = status;
+	spin_unlock_irqrestore(&rknpu_dev->irq_lock, flags);
 
 	REG_WRITE(RKNPU_INT_CLEAR, RKNPU_OFFSET_INT_CLEAR);
 
