@@ -199,8 +199,7 @@ static inline int rknpu_job_wait(struct rknpu_job *job)
 
 	do {
 		ret = wait_event_timeout(subcore_data->job_done_wq,
-					 job->flags & RKNPU_JOB_DONE ||
-						 READ_ONCE(rknpu_dev->soft_reseting),
+					 job->flags & RKNPU_JOB_DONE,
 					 msecs_to_jiffies(args->timeout));
 
 		if (++wait_count >= 3)
@@ -920,6 +919,7 @@ static int rknpu_submit(struct rknpu_device *rknpu_dev,
 			job->ret = rknpu_job_wait(job);
 
 		args->task_counter = job->args->task_counter;
+		args->hw_elapse_time = job->args->hw_elapse_time;
 		ret = job->ret;
 		if (!ret)
 			rknpu_job_cleanup(job);
