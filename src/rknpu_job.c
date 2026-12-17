@@ -447,14 +447,16 @@ static void rknpu_job_next(struct rknpu_device *rknpu_dev, int core_index)
 	struct rknpu_subcore_data *subcore_data = NULL;
 	unsigned long flags;
 
-	if (READ_ONCE(rknpu_dev->soft_reseting))
-		return;
-
 	subcore_data = &rknpu_dev->subcore_datas[core_index];
 
 	spin_lock_irqsave(&rknpu_dev->irq_lock, flags);
 
-	if (subcore_data->job || list_empty(&subcore_data->todo_list)) {
+	/*
+	 * Check the reset gate under the same lock used to claim a queued
+	 * job. This closes the check-to-commit window during soft reset.
+	 */
+	if (READ_ONCE(rknpu_dev->soft_reseting) || subcore_data->job ||
+	    list_empty(&subcore_data->todo_list)) {
 		spin_unlock_irqrestore(&rknpu_dev->irq_lock, flags);
 		return;
 	}
@@ -562,6 +564,12 @@ static void rknpu_job_schedule(struct rknpu_job *job)
 	atomic_set(&job->iommu_domain_ref_held, 1);
 
 	spin_lock_irqsave(&rknpu_dev->irq_lock, flags);
+	if (READ_ONCE(rknpu_dev->soft_reseting)) {
+		spin_unlock_irqrestore(&rknpu_dev->irq_lock, flags);
+		rknpu_job_iommu_domain_put(job);
+		job->ret = -EBUSY;
+		return;
+	}
 	for (i = 0; i < rknpu_dev->config->num_irqs; i++) {
 		if (job->args->core_mask & rknpu_core_mask(i)) {
 			subcore_data = &rknpu_dev->subcore_datas[i];
