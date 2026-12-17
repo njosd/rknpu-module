@@ -128,7 +128,7 @@ int rknpu_soft_reset(struct rknpu_device *rknpu_dev, bool require_idle)
 		if (!busy)
 			WRITE_ONCE(rknpu_dev->soft_reseting, true);
 	}
- 	spin_unlock_irqrestore(&rknpu_dev->irq_lock, flags);
+	spin_unlock_irqrestore(&rknpu_dev->irq_lock, flags);
 
 	if (already_resetting)
 		return -EBUSY;
