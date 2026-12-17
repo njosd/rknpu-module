@@ -90,6 +90,12 @@ static int rknpu_get_task_number(struct rknpu_job *job, int core_index)
 	return task_num;
 }
 
+static void rknpu_job_iommu_domain_put(struct rknpu_job *job)
+{
+	if (atomic_xchg(&job->iommu_domain_ref_held, 0))
+		rknpu_iommu_domain_put(job->rknpu_dev);
+}
+
 static void rknpu_job_free(struct rknpu_job *job)
 {
 #ifdef CONFIG_ROCKCHIP_RKNPU_DRM_GEM
@@ -108,6 +114,7 @@ static void rknpu_job_free(struct rknpu_job *job)
 	 * When args_owner is true, job->args points into the tail of the same
 	 * allocation as job (see rknpu_job_alloc). Freeing job also frees args.
 	 */
+	rknpu_job_iommu_domain_put(job);
 	kfree(job);
 }
 
@@ -150,6 +157,7 @@ static inline struct rknpu_job *rknpu_job_alloc(struct rknpu_device *rknpu_dev,
 
 	job->timestamp = ktime_get();
 	job->rknpu_dev = rknpu_dev;
+	atomic_set(&job->iommu_domain_ref_held, 0);
 	job->use_core_num = (args->core_mask & RKNPU_CORE0_MASK) +
 			    ((args->core_mask & RKNPU_CORE1_MASK) >> 1) +
 			    ((args->core_mask & RKNPU_CORE2_MASK) >> 2);
@@ -200,7 +208,7 @@ static inline int rknpu_job_wait(struct rknpu_job *job)
 	do {
 		ret = wait_event_timeout(subcore_data->job_done_wq,
 					 job->flags & RKNPU_JOB_DONE ||
-						 rknpu_dev->soft_reseting,
+						 READ_ONCE(rknpu_dev->soft_reseting),
 					 msecs_to_jiffies(args->timeout));
 
 		if (++wait_count >= 3)
@@ -439,7 +447,7 @@ static void rknpu_job_next(struct rknpu_device *rknpu_dev, int core_index)
 	struct rknpu_subcore_data *subcore_data = NULL;
 	unsigned long flags;
 
-	if (rknpu_dev->soft_reseting)
+	if (READ_ONCE(rknpu_dev->soft_reseting))
 		return;
 
 	subcore_data = &rknpu_dev->subcore_datas[core_index];
@@ -492,7 +500,7 @@ static void rknpu_job_done(struct rknpu_job *job, int ret, int core_index)
 	if (atomic_dec_and_test(&job->interrupt_count)) {
 		int use_core_num = job->use_core_num;
 
-		rknpu_iommu_domain_put(rknpu_dev);
+		rknpu_job_iommu_domain_put(job);
 
 		job->flags |= RKNPU_JOB_DONE;
 		job->ret = ret;
@@ -534,6 +542,7 @@ static void rknpu_job_schedule(struct rknpu_job *job)
 	struct rknpu_device *rknpu_dev = job->rknpu_dev;
 	struct rknpu_subcore_data *subcore_data = NULL;
 	int i = 0, core_index = 0;
+	int ret = 0;
 	unsigned long flags;
 
 	if (job->args->core_mask == RKNPU_CORE_AUTO_MASK) {
@@ -544,10 +553,13 @@ static void rknpu_job_schedule(struct rknpu_job *job)
 		atomic_set(&job->interrupt_count, job->use_core_num);
 	}
 
-	if (rknpu_iommu_domain_get_and_switch(rknpu_dev, job->iommu_domain_id)) {
-		job->ret = -EINVAL;
+	ret = rknpu_iommu_domain_get_and_switch(rknpu_dev,
+						job->iommu_domain_id);
+	if (ret) {
+		job->ret = ret;
 		return;
 	}
+	atomic_set(&job->iommu_domain_ref_held, 1);
 
 	spin_lock_irqsave(&rknpu_dev->irq_lock, flags);
 	for (i = 0; i < rknpu_dev->config->num_irqs; i++) {
@@ -572,7 +584,7 @@ static void rknpu_job_abort(struct rknpu_job *job)
 	unsigned long flags;
 	int i = 0;
 
-	rknpu_iommu_domain_put(rknpu_dev);
+	rknpu_job_iommu_domain_put(job);
 
 	msleep(100);
 
@@ -781,6 +793,11 @@ static int rknpu_submit(struct rknpu_device *rknpu_dev,
 	struct rknpu_job *job = NULL;
 	int ret = -EINVAL;
 
+	if (READ_ONCE(rknpu_dev->iommu_faulted))
+		return -EIO;
+	if (READ_ONCE(rknpu_dev->soft_reseting))
+		return -EBUSY;
+
 	if (args->task_number == 0) {
 		LOG_ERROR("invalid rknpu task number!\n");
 		return -EINVAL;
@@ -865,7 +882,7 @@ static int rknpu_submit(struct rknpu_device *rknpu_dev,
 		}
 	} else {
 		rknpu_job_schedule(job);
-		if (args->flags & RKNPU_JOB_PC)
+		if (!job->ret && (args->flags & RKNPU_JOB_PC))
 			job->ret = rknpu_job_wait(job);
 
 		args->task_counter = job->args->task_counter;
