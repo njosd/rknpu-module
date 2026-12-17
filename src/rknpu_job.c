@@ -157,6 +157,8 @@ static inline struct rknpu_job *rknpu_job_alloc(struct rknpu_device *rknpu_dev,
 
 	job->timestamp = ktime_get();
 	job->rknpu_dev = rknpu_dev;
+	for (i = 0; i < RKNPU_MAX_CORES; i++)
+		INIT_LIST_HEAD(&job->head[i]);
 	atomic_set(&job->iommu_domain_ref_held, 0);
 	job->use_core_num = (args->core_mask & RKNPU_CORE0_MASK) +
 			    ((args->core_mask & RKNPU_CORE1_MASK) >> 1) +
@@ -585,58 +587,73 @@ static void rknpu_job_schedule(struct rknpu_job *job)
 	}
 }
 
-static void rknpu_job_abort(struct rknpu_job *job)
+/*
+ * Detach a job from every core before releasing its memory. A job may be
+ * active on one core and queued on another; task_num is charged once per
+ * core when it is inserted into that core's queue.
+ */
+static void rknpu_job_detach(struct rknpu_job *job)
 {
 	struct rknpu_device *rknpu_dev = job->rknpu_dev;
-	struct rknpu_subcore_data *subcore_data = NULL;
 	unsigned long flags;
-	int i = 0;
-
-	rknpu_job_iommu_domain_put(job);
-
-	msleep(100);
+	int i;
 
 	spin_lock_irqsave(&rknpu_dev->irq_lock, flags);
 	for (i = 0; i < rknpu_dev->config->num_irqs; i++) {
-		if (job->args->core_mask & rknpu_core_mask(i)) {
-			subcore_data = &rknpu_dev->subcore_datas[i];
-			if (job == subcore_data->job && !job->irq_entry[i]) {
-				subcore_data->job = NULL;
-				subcore_data->task_num -=
-					rknpu_get_task_number(job, i);
-			}
+		struct rknpu_subcore_data *subcore_data =
+			&rknpu_dev->subcore_datas[i];
+		bool detached = false;
+
+		if (subcore_data->job == job) {
+			subcore_data->job = NULL;
+			detached = true;
 		}
+		if (!list_empty(&job->head[i])) {
+			list_del_init(&job->head[i]);
+			detached = true;
+		}
+		if (detached)
+			subcore_data->task_num -= rknpu_get_task_number(job, i);
 	}
 	spin_unlock_irqrestore(&rknpu_dev->irq_lock, flags);
+}
+
+static void rknpu_job_abort(struct rknpu_job *job)
+{
+	struct rknpu_device *rknpu_dev = job->rknpu_dev;
+	int ret = 0;
 
 	if (job->ret == -ETIMEDOUT) {
 		LOG_ERROR("job timeout, flags: %#x:\n", job->flags);
-		for (i = 0; i < rknpu_dev->config->num_irqs; i++) {
-			if (job->args->core_mask & rknpu_core_mask(i)) {
-				void __iomem *rknpu_core_base =
-					rknpu_dev->base[i];
-				LOG_ERROR(
-					"\tcore %d irq status: %#x, raw status: %#x, require mask: %#x, task counter: %#x, elapsed time: %lldus\n",
-					i, REG_READ(RKNPU_OFFSET_INT_STATUS),
-					REG_READ(RKNPU_OFFSET_INT_RAW_STATUS),
-					job->int_mask[i],
-					(REG_READ(
-						 rknpu_dev->config
-							 ->pc_task_status_offset) &
-					 rknpu_dev->config->pc_task_number_mask),
-					ktime_us_delta(ktime_get(),
-						       job->timestamp));
-			}
+		ret = rknpu_soft_reset(rknpu_dev);
+		if (ret) {
+			/*
+			 * Reset did not prove the hardware quiescent. Keep the
+			 * dispatch gate, job allocation and IOMMU reference alive:
+			 * an IRQ or DMA engine may still reference this job.
+			 */
+			LOG_ERROR("soft reset failed (%d); retaining timed-out job\n",
+				  ret);
+			return;
 		}
-		rknpu_soft_reset(rknpu_dev);
+	}
+
+	rknpu_job_detach(job);
+	rknpu_job_iommu_domain_put(job);
+	rknpu_job_cleanup(job);
+
+	if (job->ret == -ETIMEDOUT) {
+		int i;
+
+		rknpu_soft_reset_done(rknpu_dev);
+		for (i = 0; i < rknpu_dev->config->num_irqs; i++)
+			rknpu_job_next(rknpu_dev, i);
 	} else {
 		LOG_ERROR(
 			"job abort, flags: %#x, ret: %d, elapsed time: %lldus\n",
 			job->flags, job->ret,
 			ktime_us_delta(ktime_get(), job->timestamp));
 	}
-
-	rknpu_job_cleanup(job);
 }
 
 static inline uint32_t rknpu_fuzz_status(uint32_t status)
