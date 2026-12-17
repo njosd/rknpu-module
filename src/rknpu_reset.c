@@ -101,7 +101,6 @@ int rknpu_soft_reset(struct rknpu_device *rknpu_dev)
 {
 #ifndef FPGA_PLATFORM
 	struct iommu_domain *domain = NULL;
-	struct rknpu_subcore_data *subcore_data = NULL;
 	unsigned long flags;
 	int ret = 0, i = 0;
 
@@ -126,11 +125,6 @@ int rknpu_soft_reset(struct rknpu_device *rknpu_dev)
 	mutex_lock(&rknpu_dev->domain_lock);
 
 	msleep(100);
-
-	for (i = 0; i < rknpu_dev->config->num_irqs; ++i) {
-		subcore_data = &rknpu_dev->subcore_datas[i];
-		wake_up(&subcore_data->job_done_wq);
-	}
 
 	LOG_INFO("soft reset, num: %d\n", rknpu_dev->num_srsts);
 
