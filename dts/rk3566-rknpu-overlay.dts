@@ -17,7 +17,7 @@
  *   # Add to /boot/dietpiEnv.txt:  user_overlays=rk3566-rknpu
  */
 
-/dts-v1/;
+ /dts-v1/;
 /plugin/;
 
 #include <dt-bindings/clock/rk3568-cru.h>
@@ -72,6 +72,15 @@
 		opp-800000000 {
 			opp-hz = /bits/ 64 <800000000>;
 			opp-microvolt = <925000 925000 1000000>;
+		};
+		opp-900000000 {
+			opp-hz = /bits/ 64 <900000000>;
+			opp-microvolt = <975000 975000 1000000>;
+		};
+		opp-1000000000 {
+			opp-hz = /bits/ 64 <1000000000>;
+			opp-microvolt = <1000000 1000000 1000000>;
+			status = "disabled";
 		};
 	};
 
