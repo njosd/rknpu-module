@@ -237,6 +237,9 @@ static inline int rknpu_job_wait(struct rknpu_job *job)
 		}
 	} while (ret == 0 && continue_wait);
 
+	if ((job->flags & RKNPU_JOB_DONE) && job->ret)
+		return job->ret;
+
 	last_task = job->last_task;
 	if (!last_task) {
 		spin_lock_irqsave(&rknpu_dev->irq_lock, flags);
@@ -625,9 +628,11 @@ static void rknpu_job_abort(struct rknpu_job *job)
 {
 	struct rknpu_device *rknpu_dev = job->rknpu_dev;
 	bool timed_out = job->ret == -ETIMEDOUT;
+	bool reset_required = timed_out &&
+			      !(job->flags & RKNPU_JOB_RESET_DONE);
 	int ret = 0;
 
-	if (timed_out) {
+	if (reset_required) {
 		LOG_ERROR("job timeout, flags: %#x:\n", job->flags);
 		ret = rknpu_soft_reset(rknpu_dev);
 		if (ret) {
@@ -651,7 +656,7 @@ static void rknpu_job_abort(struct rknpu_job *job)
 	rknpu_job_iommu_domain_put(job);
 	rknpu_job_cleanup(job);
 
-	if (timed_out) {
+	if (reset_required) {
 		int i;
 
 		rknpu_soft_reset_done(rknpu_dev);
