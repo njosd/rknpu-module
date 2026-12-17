@@ -454,18 +454,22 @@ static void rknpu_job_next(struct rknpu_device *rknpu_dev, int core_index)
 	struct rknpu_job *job = NULL;
 	struct rknpu_subcore_data *subcore_data = NULL;
 	unsigned long flags;
+	unsigned long dispatch_flags;
 
 	subcore_data = &rknpu_dev->subcore_datas[core_index];
 
+	/*
+	 * Serialize the claim-to-hardware-commit interval with reset. The
+	 * reset path closes soft_reseting first, then drains this lock.
+	 */
+	spin_lock_irqsave(&rknpu_dev->dispatch_lock, dispatch_flags);
 	spin_lock_irqsave(&rknpu_dev->irq_lock, flags);
 
-	/*
-	 * Check the reset gate under the same lock used to claim a queued
-	 * job. This closes the check-to-commit window during soft reset.
-	 */
 	if (READ_ONCE(rknpu_dev->soft_reseting) || subcore_data->job ||
 	    list_empty(&subcore_data->todo_list)) {
 		spin_unlock_irqrestore(&rknpu_dev->irq_lock, flags);
+		spin_unlock_irqrestore(&rknpu_dev->dispatch_lock,
+				       dispatch_flags);
 		return;
 	}
 
@@ -480,6 +484,8 @@ static void rknpu_job_next(struct rknpu_device *rknpu_dev, int core_index)
 
 	if (atomic_dec_and_test(&job->run_count))
 		rknpu_job_commit(job);
+
+	spin_unlock_irqrestore(&rknpu_dev->dispatch_lock, dispatch_flags);
 }
 
 static void rknpu_job_done(struct rknpu_job *job, int ret, int core_index)
