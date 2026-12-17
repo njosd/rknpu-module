@@ -138,20 +138,15 @@ static inline struct rknpu_job *rknpu_job_alloc(struct rknpu_device *rknpu_dev,
 {
 	struct rknpu_job *job = NULL;
 	int i = 0;
-	bool need_copy = !!(args->flags & RKNPU_JOB_NONBLOCK);
 #ifdef CONFIG_ROCKCHIP_RKNPU_DRM_GEM
 	struct rknpu_gem_object *task_obj = NULL;
 #endif
 
 	/*
-	 * For NONBLOCK jobs we need a private copy of args that outlives the
-	 * caller's stack frame. Fold both allocations into one to save an
-	 * kmalloc/kfree pair per async submit.
+	 * Keep a private argument copy for every job. A fail-closed reset path
+	 * may have to retain a job after the submitting ioctl returns.
 	 */
-	if (need_copy)
-		job = kzalloc(sizeof(*job) + sizeof(*args), GFP_KERNEL);
-	else
-		job = kzalloc(sizeof(*job), GFP_KERNEL);
+	job = kzalloc(sizeof(*job) + sizeof(*args), GFP_KERNEL);
 	if (!job)
 		return NULL;
 
@@ -174,18 +169,13 @@ static inline struct rknpu_job *rknpu_job_alloc(struct rknpu_device *rknpu_dev,
 		rknpu_gem_object_get(&task_obj->base);
 #endif
 
-	if (!need_copy) {
-		job->args = args;
-		job->args_owner = false;
-		return job;
-	}
-
-	/* args lives in the tail of the job allocation */
+	/* args lives in the tail of the same allocation as job. */
 	job->args = (struct rknpu_submit *)(job + 1);
 	*job->args = *args;
 	job->args_owner = true;
 
-	INIT_WORK(&job->cleanup_work, rknpu_job_cleanup_work);
+	if (args->flags & RKNPU_JOB_NONBLOCK)
+		INIT_WORK(&job->cleanup_work, rknpu_job_cleanup_work);
 
 	return job;
 }
