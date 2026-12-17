@@ -948,6 +948,7 @@ static int rknpu_submit(struct rknpu_device *rknpu_dev,
 		job->flags |= RKNPU_JOB_ASYNC;
 		rknpu_job_timeout_clean(rknpu_dev, job->args->core_mask);
 		rknpu_job_schedule(job);
+		args->core_mask = job->args->core_mask;
 		ret = job->ret;
 		if (ret) {
 			rknpu_job_abort(job);
@@ -955,6 +956,7 @@ static int rknpu_submit(struct rknpu_device *rknpu_dev,
 		}
 	} else {
 		rknpu_job_schedule(job);
+		args->core_mask = job->args->core_mask;
 		if (!job->ret && (args->flags & RKNPU_JOB_PC))
 			job->ret = rknpu_job_wait(job);
 
