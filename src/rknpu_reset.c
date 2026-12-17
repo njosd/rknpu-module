@@ -114,7 +114,6 @@ int rknpu_soft_reset(struct rknpu_device *rknpu_dev, bool require_idle)
 	spin_lock_irqsave(&rknpu_dev->irq_lock, flags);
 	already_resetting = rknpu_dev->soft_reseting;
 	if (!already_resetting) {
-		WRITE_ONCE(rknpu_dev->soft_reseting, true);
 		if (require_idle) {
 			for (i = 0; i < rknpu_dev->config->num_irqs; ++i) {
 				struct rknpu_subcore_data *sd =
@@ -126,8 +125,8 @@ int rknpu_soft_reset(struct rknpu_device *rknpu_dev, bool require_idle)
 				}
 			}
 		}
-		if (busy)
-			WRITE_ONCE(rknpu_dev->soft_reseting, false);
+		if (!busy)
+			WRITE_ONCE(rknpu_dev->soft_reseting, true);
 	}
 	spin_unlock_irqrestore(&rknpu_dev->irq_lock, flags);
 
