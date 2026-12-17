@@ -252,6 +252,13 @@ static inline int rknpu_job_wait(struct rknpu_job *job)
 
 	last_task->int_status = job->int_status[core_index];
 
+	/* An IRQ may complete the job at the timeout boundary. */
+	if (job->flags & RKNPU_JOB_DONE) {
+		args->task_counter = args->task_number;
+		args->hw_elapse_time = job->hw_elapse_time;
+		return job->ret;
+	}
+
 	if (ret <= 0) {
 		args->task_counter = 0;
 		rknpu_core_base = rknpu_dev->base[core_index];
