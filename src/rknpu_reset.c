@@ -97,12 +97,13 @@ static int rknpu_reset_deassert(struct reset_control *rst)
 }
 #endif
 
-int rknpu_soft_reset(struct rknpu_device *rknpu_dev)
+int rknpu_soft_reset(struct rknpu_device *rknpu_dev, bool require_idle)
 {
 #ifndef FPGA_PLATFORM
 	struct iommu_domain *domain = NULL;
 	unsigned long flags;
 	bool already_resetting;
+	bool busy = false;
 	int ret = 0, i = 0;
 
 	/*
@@ -112,11 +113,27 @@ int rknpu_soft_reset(struct rknpu_device *rknpu_dev)
 	 */
 	spin_lock_irqsave(&rknpu_dev->irq_lock, flags);
 	already_resetting = rknpu_dev->soft_reseting;
-	if (!already_resetting)
+	if (!already_resetting) {
 		WRITE_ONCE(rknpu_dev->soft_reseting, true);
+		if (require_idle) {
+			for (i = 0; i < rknpu_dev->config->num_irqs; ++i) {
+				struct rknpu_subcore_data *sd =
+					&rknpu_dev->subcore_datas[i];
+
+				if (sd->job || !list_empty(&sd->todo_list)) {
+					busy = true;
+					break;
+				}
+			}
+		}
+		if (busy)
+			WRITE_ONCE(rknpu_dev->soft_reseting, false);
+	}
 	spin_unlock_irqrestore(&rknpu_dev->irq_lock, flags);
 
 	if (already_resetting)
+		return -EBUSY;
+	if (busy)
 		return -EBUSY;
 	if (!mutex_trylock(&rknpu_dev->reset_lock))
 		return -EBUSY;
