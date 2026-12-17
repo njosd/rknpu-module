@@ -26,11 +26,11 @@ The following files were read from `njosd/panther-x2-armbian` main. Blob SHAs ar
 
 | Legacy asset | Reviewed blob SHA | Driver-repository disposition |
 |---|---|---|
-| `patches/rknpu/0001-disable-devfreq-for-nb-6.1.patch` | `4d11152b2667fae070df427d0810718acbcbe9fd` | Not migrated. The successful exact NB 6.1.194 build compiled `src/rknpu_devfreq.o` and linked the module without this patch, so it is not required for compile compatibility. Runtime devfreq behavior remains a separate, unverified question; do not reintroduce this disable patch without concrete runtime evidence. |
-| `patches/rknpu/0002-fix-linux-6.1-hrtimer-platform-remove.patch` | `257b01aa6cd4d6e630e12cf9795b33c2ba7dce5e` | Functionally absorbed by driver commit `7fc0a85` (hrtimer initialization and platform remove callback return type). Exact NB 6.1.194 module build passed; do not apply the old patch again. |
-| `patches/rknpu/0003-fix-linux-6.1-module-import-ns-token.patch` | `d46cf80bfcedf0d9701dc7d4c95dba30b460207a` | Source change migrated in commit `5957aaf` (`MODULE_IMPORT_NS(DMA_BUF)`). Exact NB 6.1.194 module build passed. |
-| `patches/rknpu/0004-fix-shared-irq-validation-before-job-entry.patch` | `f1546d5a9e8985541f830caa500d07cafdb39cd4` | Source change migrated in commit `c8293d1`. It validates NPU interrupt status under `irq_lock`, returns `IRQ_NONE` for zero status, and only marks `irq_entry` for a matching active-job status. Exact NB 6.1.194 module build passed; runtime IRQ behavior remains unverified. |
-| `scripts/rknpu/apply-nb-6.1-gem-compat.py` | `6f0dd096d95461fc844bb7df0f15164c5305ddaf` | Core edits absorbed by driver commit `1a5f5f0` in `src/rknpu_gem.c` (VMA flags compatibility and `pfn_t` conversion). Exact NB 6.1.194 module build passed; the old script remains in Panther pending reference cleanup and retirement. |
+| `patches/rknpu/0001-disable-devfreq-for-nb-6.1.patch` | `4d11152b2667fae070df427d0810718acbcbe9fd` | **NOT MIGRATED — NOT REQUIRED FOR COMPILE.** NB 6.1.194 compiled `src/rknpu_devfreq.o` and linked without it. Runtime devfreq behavior is unverified. Keep as historical provenance only; do not apply by default. |
+| `patches/rknpu/0002-fix-linux-6.1-hrtimer-platform-remove.patch` | `257b01aa6cd4d6e630e12cf9795b33c2ba7dce5e` | **RETIRED DUPLICATE — PROVENANCE ONLY.** Functionally absorbed by driver commit `7fc0a85`; exact NB 6.1.194 module build passed. Keep file for history; do not apply. |
+| `patches/rknpu/0003-fix-linux-6.1-module-import-ns-token.patch` | `d46cf80bfcedf0d9701dc7d4c95dba30b460207a` | **RETIRED DUPLICATE — PROVENANCE ONLY.** Source change migrated in commit `5957aaf`; exact NB 6.1.194 module build passed. Keep file for history; do not apply. |
+| `patches/rknpu/0004-fix-shared-irq-validation-before-job-entry.patch` | `f1546d5a9e8985541f830caa500d07cafdb39cd4` | **RETIRED DUPLICATE — PROVENANCE ONLY.** Source change migrated in commit `c8293d1`; exact NB 6.1.194 module build passed. Runtime IRQ behavior remains unverified. Keep file for history; do not apply. |
+| `scripts/rknpu/apply-nb-6.1-gem-compat.py` | `6f0dd096d95461fc844bb7df0f15164c5305ddaf` | **RETIRED DUPLICATE — PROVENANCE ONLY.** Core edits absorbed by driver commit `1a5f5f0` in `src/rknpu_gem.c`; exact NB 6.1.194 module build passed. Keep script for history; do not execute. |
 
 ## Migration order
 
@@ -127,3 +127,17 @@ The following decisions are closed for the current Panther RK3566 migration. The
 Run 49985799206 completed successfully. The exact NB 6.1.194 module build and evidence upload are complete. Do not repeat the same build or reopen the earlier host-tool failures. The remaining migration work is documentation/workflow closeout and safe retirement of duplicate driver-local copies after reference cleanup.
 
 These labels are scope controls to prevent repeated review. They do not claim runtime validation and do not authorize deletion, merge, packaging, or device changes.
+
+
+## Panther reference search and retirement disposition (2026-12-17)
+
+Reference search was completed for the four legacy patch names, the GEM compatibility script, and the old NB module-build workflow.
+
+- `.github/workflows/test-rknpu-nb-6.1.194.yml` was replaced in the Panther migration PR with a manual-only retirement notice. It no longer runs on pushes to legacy patch/report paths and no longer applies the duplicated patch stack.
+- `.github/workflows/verify-rknpu-a3b-nb.yml` is the current target acceptance workflow. It checks out the driver migration branch and consumes the exact NB #44 headers artifact; it does not apply Panther driver-local patches.
+- Remaining mentions in `docs/RKNPU-BSP-AUDIT.md`, `docs/reports/2026-12/*`, and `docs/06-npu-rknn/README.md` are historical provenance/design records, not active build inputs. The current README and this ledger identify the present status.
+- Legacy 0002/0003/0004 patch files and the GEM script are **retired duplicates**. They are intentionally retained in the repository for provenance; do not apply or execute them.
+- Legacy 0001 remains **not migrated and not required for NB 6.1.194 compilation**. Keep it as historical evidence only. Devfreq runtime behavior is not certified by a successful object build.
+- Panther DTS, platform clock/power/IOMMU descriptions, kernel-side patches and Armbian system integration remain active platform-owned assets and are not part of this retirement.
+
+Repository closeout is therefore documentation/workflow synchronized. No source patch or historical report was deleted.
