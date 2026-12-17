@@ -792,23 +792,27 @@ int rknpu_job_reset_and_cancel(struct rknpu_device *rknpu_dev, int error)
 			if (!job && !list_empty(&subcore_data->todo_list))
 				job = list_first_entry(&subcore_data->todo_list,
 						       struct rknpu_job, head[i]);
-			if (job) {
-				job->ret = error;
-				job->flags |= RKNPU_JOB_DONE |
-					      RKNPU_JOB_RESET_DONE;
-			}
 			spin_unlock_irqrestore(&rknpu_dev->irq_lock, flags);
 
 			if (!job)
 				break;
 
+			/*
+			 * Keep waiters from treating the job as complete until
+			 * all queue/slot and IOMMU references are detached.
+			 */
 			rknpu_job_detach(job);
-			/* Drop domain references before reopening dispatch. */
 			rknpu_job_iommu_domain_put(job);
 			if (job->fence) {
 				dma_fence_set_error(job->fence, error);
 				dma_fence_signal(job->fence);
 			}
+
+			spin_lock_irqsave(&rknpu_dev->irq_lock, flags);
+			job->ret = error;
+			job->flags |= RKNPU_JOB_DONE | RKNPU_JOB_RESET_DONE;
+			spin_unlock_irqrestore(&rknpu_dev->irq_lock, flags);
+
 			if (job->flags & RKNPU_JOB_ASYNC)
 				schedule_work(&job->cleanup_work);
 			else
