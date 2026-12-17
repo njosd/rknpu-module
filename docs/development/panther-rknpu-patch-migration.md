@@ -124,7 +124,7 @@ The following decisions are closed for the current Panther RK3566 migration. The
 
 ### Latest CI checkpoint
 
-Run 49985799206 completed successfully. The exact NB 6.1.194 module build and evidence upload are complete. Documentation, workflow retirement and reference classification are also complete in the migration PR branches. Do not repeat the same build or reopen the earlier host-tool failures.
+The latest recovery candidate compile gate passed in Run [49992263462](https://github.com/njosd/panther-x2-armbian/actions/runs/49992263462), using driver commit `1d87cf3c8783cd00e41f67f685aa065282541ebc` and exact NB #44 / Linux 6.1.194 inputs. Artifact [17086654263](https://github.com/njosd/panther-x2-armbian/actions/runs/49992263462/artifacts/17086654263) contains the module and build evidence. Do not repeat the same build or reopen the earlier host-tool failures.
 
 ## A2b/A3 minimum recovery patch candidate (2026-12-17)
 
@@ -133,7 +133,7 @@ Run 49985799206 completed successfully. The exact NB 6.1.194 module build and ev
 - Job lifecycle changes: initialize every per-core list node; detach active/queued references before free; fix queued task accounting; use private submit-argument storage for jobs that may be retained; propagate timeout results to synchronous waiters and output fences; handle IRQ completion at the timeout boundary.
 - Scope remains RK3566 single-core runtime path. No A4-wide refactor, generic recovery framework, or new multi-core Panther-specific repair.
 - **Candidate build v1 passed:** Run [49990194218](https://github.com/njosd/panther-x2-armbian/actions/runs/49990194218), attempt 2, checked out driver commit `8b58dffe09273bdf6f02997277124650cb257039`, built against exact NB #44 / Linux 6.1.194, and uploaded artifact [17087056137](https://github.com/njosd/panther-x2-armbian/actions/runs/49990194218/artifacts/17087056137). The module SHA-256 was `76ef8bb1e6295283198c277bd13fbe427198baa6ae27a351706dd40ef583e2ed`.
-- **Follow-up correction pending validation:** static review found a claim-to-hardware-commit race in `rknpu_job_next()`: reset could close the gate after a job was claimed but before its MMIO commit. The latest candidate adds a narrow `dispatch_lock`, held across claim/commit and drained by reset after closing the gate. This is not a general dispatch-inflight framework. Latest source commit: `de37ea01203f929a1df0b012e2c4783d76bdd18d`; NB #44 compile validation must be rerun for this exact commit.
+- **Latest candidate build passed:** Run [49992263462](https://github.com/njosd/panther-x2-armbian/actions/runs/49992263462), checked out driver commit `1d87cf3c8783cd00e41f67f685aa065282541ebc` (including the `dispatch_lock` claim-to-commit race correction), reused exact NB #44 / Linux 6.1.194 build inputs, completed all module-build and verification steps, and uploaded artifact [17086654263](https://github.com/njosd/panther-x2-armbian/actions/runs/49992263462/artifacts/17086654263). Module SHA-256: `debd7599e3d1fa4f2811409e2c16e0361ca33b34675372069b71e11145157c6f`; vermagic: `6.1.194-legacy-rockchip64 SMP preempt mod_unload aarch64`; ELF: AArch64. This validates compilation only, not device runtime behavior.
 - No module load, NPU probe, devfreq runtime, inference, timeout recovery, or soft-reset behavior has been device-validated.
 
 
