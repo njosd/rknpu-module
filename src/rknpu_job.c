@@ -280,6 +280,9 @@ static inline int rknpu_job_wait(struct rknpu_job *job)
 	if (!(job->flags & RKNPU_JOB_DONE))
 		return -EINVAL;
 
+	if (job->ret)
+		return job->ret;
+
 	args->task_counter = args->task_number;
 	args->hw_elapse_time = job->hw_elapse_time;
 
@@ -753,72 +756,72 @@ static void rknpu_job_timeout_clean(struct rknpu_device *rknpu_dev,
 				    int core_mask)
 {
 	struct rknpu_job *job = NULL;
-	unsigned long flags;
 	struct rknpu_subcore_data *subcore_data = NULL;
-	int num_irqs = rknpu_dev->config->num_irqs;
-	int i = 0, j = 0;
+	unsigned long flags;
+	int i, j, ret;
 
-	for (i = 0; i < num_irqs; i++) {
+	/* Only start recovery for an active job that has actually timed out. */
+	for (i = 0; i < rknpu_dev->config->num_irqs; i++) {
 		if (!(core_mask & rknpu_core_mask(i)))
 			continue;
 
+		spin_lock_irqsave(&rknpu_dev->irq_lock, flags);
 		subcore_data = &rknpu_dev->subcore_datas[i];
 		job = subcore_data->job;
-		if (!job ||
+		if (job &&
 		    ktime_us_delta(ktime_get(), job->timestamp) <
-			    job->args->timeout)
-			continue;
-
-		rknpu_soft_reset(rknpu_dev);
-
-		/*
-		 * A multi-core job may be referenced by multiple cores'
-		 * subcore_data->job slot and/or still linked on their
-		 * todo_list via job->head[j]. Clear / unlink from ALL
-		 * cores under irq_lock before scheduling the cleanup
-		 * work, otherwise a later rknpu_job_next() or IRQ on a
-		 * peer core could dereference freed memory (UAF).
-		 */
-		spin_lock_irqsave(&rknpu_dev->irq_lock, flags);
-		for (j = 0; j < num_irqs; j++) {
-			struct rknpu_subcore_data *sd =
-				&rknpu_dev->subcore_datas[j];
-
-			if (sd->job == job)
-				sd->job = NULL;
-			if (!list_empty(&job->head[j]))
-				list_del_init(&job->head[j]);
-		}
+			    (s64)job->args->timeout * 1000)
+			job = NULL;
 		spin_unlock_irqrestore(&rknpu_dev->irq_lock, flags);
 
-		schedule_work(&job->cleanup_work);
+		if (job)
+			break;
+	}
+	if (!job)
+		return;
 
-		/* Drain remaining queued jobs on this core's todo_list. */
-		do {
+	ret = rknpu_soft_reset(rknpu_dev);
+	if (ret) {
+		LOG_ERROR("timeout recovery reset failed: %d; dispatch remains frozen\n",
+			  ret);
+		return;
+	}
+
+	/*
+	 * Reset has stopped the hardware and synchronized registered IRQs.
+	 * Detach every active/queued job before allowing dispatch again.
+	 */
+	for (i = 0; i < rknpu_dev->config->num_irqs; i++) {
+		for (;;) {
 			spin_lock_irqsave(&rknpu_dev->irq_lock, flags);
-
-			if (!list_empty(&subcore_data->todo_list)) {
-				job = list_first_entry(
-					&subcore_data->todo_list,
-					struct rknpu_job, head[i]);
-				/*
-				 * Same care for queued multi-core jobs:
-				 * unlink from every core's todo_list.
-				 */
-				for (j = 0; j < num_irqs; j++) {
-					if (!list_empty(&job->head[j]))
-						list_del_init(&job->head[j]);
-				}
-			} else {
-				job = NULL;
+			subcore_data = &rknpu_dev->subcore_datas[i];
+			job = subcore_data->job;
+			if (!job && !list_empty(&subcore_data->todo_list))
+				job = list_first_entry(&subcore_data->todo_list,
+						       struct rknpu_job, head[i]);
+			if (job) {
+				job->ret = -ETIMEDOUT;
+				job->flags |= RKNPU_JOB_DONE |
+					      RKNPU_JOB_RESET_DONE;
 			}
-
 			spin_unlock_irqrestore(&rknpu_dev->irq_lock, flags);
 
-			if (job)
+			if (!job)
+				break;
+
+			rknpu_job_detach(job);
+			if (job->fence)
+				dma_fence_signal(job->fence);
+			if (job->flags & RKNPU_JOB_ASYNC)
 				schedule_work(&job->cleanup_work);
-		} while (job);
+			else
+				wake_up_all(&subcore_data->job_done_wq);
+		}
 	}
+
+	rknpu_soft_reset_done(rknpu_dev);
+	for (i = 0; i < rknpu_dev->config->num_irqs; i++)
+		rknpu_job_next(rknpu_dev, i);
 }
 
 static int rknpu_submit(struct rknpu_device *rknpu_dev,
