@@ -102,6 +102,7 @@ int rknpu_soft_reset(struct rknpu_device *rknpu_dev)
 #ifndef FPGA_PLATFORM
 	struct iommu_domain *domain = NULL;
 	unsigned long flags;
+	bool already_resetting;
 	int ret = 0, i = 0;
 
 	/*
@@ -110,9 +111,13 @@ int rknpu_soft_reset(struct rknpu_device *rknpu_dev)
 	 * while the caller is handling a timed-out job.
 	 */
 	spin_lock_irqsave(&rknpu_dev->irq_lock, flags);
-	WRITE_ONCE(rknpu_dev->soft_reseting, true);
+	already_resetting = rknpu_dev->soft_reseting;
+	if (!already_resetting)
+		WRITE_ONCE(rknpu_dev->soft_reseting, true);
 	spin_unlock_irqrestore(&rknpu_dev->irq_lock, flags);
 
+	if (already_resetting)
+		return -EBUSY;
 	if (!mutex_trylock(&rknpu_dev->reset_lock))
 		return -EBUSY;
 
