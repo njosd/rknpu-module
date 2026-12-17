@@ -1,6 +1,6 @@
 # Panther RKNPU patch migration
 
-Status: driver-source migration validated against Panther NB Linux 6.1.194; repository closeout is in progress. No legacy Panther files have been deleted or moved.
+Status: driver-source migration and repository closeout complete for the NB 6.1.194 compile-validation phase. Retired legacy Panther files are retained for provenance; no historical reports or platform assets were deleted.
 Target branch: `work/migrate-panther-rknpu-patches-20261217`
 Base: `1a5f5f096d0a4d5a5c5cdfed774c7f130126789f`
 
@@ -38,7 +38,7 @@ The following files were read from `njosd/panther-x2-armbian` main. Blob SHAs ar
 2. Migrate items 0003 and 0004 as isolated source changes (commits `5957aaf` and `c8293d1`); **completed and validated** against NB 6.1.194.
 3. Decide whether item 0001 is required by NB 6.1.194 evidence; **compile gate closed: it is not required to build** because `rknpu_devfreq.o` compiled and linked without it. Runtime devfreq validation is separate and not part of this migration.
 4. Verify the GEM compatibility source change against the exact NB 6.1.194 headers; **completed**.
-5. Update Panther documentation/workflows and retire only obsolete driver-local patch/script copies after the reference search is complete. Preserve history; do not delete platform DTS, kernel-side platform support, or historical reports.
+5. Update Panther documentation/workflows and classify obsolete driver-local patch/script copies; **completed**. The old workflow is retired and duplicate patch/script files are marked provenance-only. Preserve history; do not delete platform DTS, kernel-side platform support, or historical reports.
 
 ## NB 6.1.194 CI status
 
@@ -118,13 +118,13 @@ The following decisions are closed for the current Panther RK3566 migration. The
 | A3a full recovery state machine, saved IRQ registry, generic dispatch-inflight framework | **DEFERRED — DO NOT IMPLEMENT / RE-AUDIT** | No broad framework. Retain only the smallest gate proven necessary to close the single-core abort/reset dispatch window. |
 | A4 broad synchronous/NONBLOCK unification | **DEFERRED — DO NOT REOPEN** | No broad parameter/lifecycle refactor. A narrow fix requires a demonstrated single-core lifetime defect. |
 | Synchronous submit-argument deep copy | **CONDITIONAL — NOT A MIGRATION TASK** | Reconsider only if a job demonstrably retains the caller's argument beyond ioctl return; do not copy the full structure speculatively. |
-| Detailed A3b correctness review | **DEFERRED UNTIL MIGRATION CLOSEOUT** | Existing driver implementation is the baseline. Do not repeat its audit while closing legacy asset migration. |
-| Panther 0001 devfreq-disable patch | **NOT MIGRATED — EVIDENCE GATE** | Do not apply or redesign it unless the exact NB 6.1.194 module build reports a devfreq API/symbol blocker. |
-| Legacy copies of 0002/0003/0004 and GEM compatibility script | **RETIREMENT PENDING — DO NOT DELETE YET** | Their driver-side equivalents are present; keep the Panther copies until exact NB build passes and repository-wide reference checks are complete. Then retire only duplicate driver-local copies, preserving history and platform assets. |
+| Detailed A3b correctness review | **DEFERRED TO A SEPARATE RUNTIME/REVIEW PHASE** | Existing driver implementation is the baseline. Do not repeat its audit as part of the completed source migration. |
+| Panther 0001 devfreq-disable patch | **NOT MIGRATED — NOT REQUIRED FOR NB COMPILE** | Exact NB build compiled `rknpu_devfreq.o` without it. Retain as provenance only; devfreq runtime remains unverified. |
+| Legacy copies of 0002/0003/0004 and GEM compatibility script | **RETIRED DUPLICATES — PROVENANCE ONLY** | Driver-side equivalents are present and NB build passed. Keep the old files as history; do not apply/execute them. |
 
 ### Latest CI checkpoint
 
-Run 49985799206 completed successfully. The exact NB 6.1.194 module build and evidence upload are complete. Do not repeat the same build or reopen the earlier host-tool failures. The remaining migration work is documentation/workflow closeout and safe retirement of duplicate driver-local copies after reference cleanup.
+Run 49985799206 completed successfully. The exact NB 6.1.194 module build and evidence upload are complete. Documentation, workflow retirement and reference classification are also complete in the migration PR branches. Do not repeat the same build or reopen the earlier host-tool failures.
 
 These labels are scope controls to prevent repeated review. They do not claim runtime validation and do not authorize deletion, merge, packaging, or device changes.
 
