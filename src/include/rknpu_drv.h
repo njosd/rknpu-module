@@ -123,6 +123,7 @@ struct rknpu_device {
 	atomic_t sequence;
 	spinlock_t lock;
 	spinlock_t irq_lock;
+	spinlock_t dispatch_lock;
 	struct mutex power_lock;
 	struct mutex reset_lock;
 	struct mutex domain_lock;
