@@ -447,7 +447,7 @@ static int rknpu_action(struct rknpu_device *rknpu_dev,
 	case RKNPU_SET_VOLT:
 		break;
 	case RKNPU_ACT_RESET:
-		ret = rknpu_soft_reset(rknpu_dev);
+		ret = rknpu_job_reset_and_cancel(rknpu_dev, -ECANCELED);
 		break;
 	case RKNPU_GET_BW_PRIORITY:
 		ret = rknpu_get_bw_priority(rknpu_dev, &args->value, NULL,
