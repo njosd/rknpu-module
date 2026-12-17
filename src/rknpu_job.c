@@ -232,7 +232,9 @@ static inline int rknpu_job_wait(struct rknpu_job *job)
 	last_task = job->last_task;
 	if (!last_task) {
 		spin_lock_irqsave(&rknpu_dev->irq_lock, flags);
-		for (i = 0; i < job->use_core_num; i++) {
+		for (i = 0; i < rknpu_dev->config->num_irqs; i++) {
+			if (!(job->args->core_mask & rknpu_core_mask(i)))
+				continue;
 			subcore_data = &rknpu_dev->subcore_datas[i];
 			list_for_each_entry_safe(
 				entry, q, &subcore_data->todo_list, head[i]) {
