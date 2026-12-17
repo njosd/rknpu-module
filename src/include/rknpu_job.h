@@ -8,6 +8,7 @@
 #define __LINUX_RKNPU_JOB_H_
 
 #include <linux/spinlock.h>
+#include <linux/completion.h>
 #include <linux/dma-fence.h>
 #include <linux/irq.h>
 #include <linux/atomic.h>
@@ -32,6 +33,7 @@ struct rknpu_job {
 	struct rknpu_device *rknpu_dev;
 	struct list_head head[RKNPU_MAX_CORES];
 	struct work_struct cleanup_work;
+	struct completion submit_done;
 	bool irq_entry[RKNPU_MAX_CORES];
 	unsigned int flags;
 	int ret;
