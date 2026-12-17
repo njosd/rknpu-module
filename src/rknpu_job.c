@@ -696,12 +696,17 @@ static inline irqreturn_t rknpu_irq_handler(int irq, void *data, int core_index)
 	subcore_data = &rknpu_dev->subcore_datas[core_index];
 
 	spin_lock_irqsave(&rknpu_dev->irq_lock, flags);
-	job = subcore_data->job;
 	status = REG_READ(RKNPU_OFFSET_INT_STATUS);
 	if (!status) {
 		spin_unlock_irqrestore(&rknpu_dev->irq_lock, flags);
 		return IRQ_NONE;
 	}
+	if (READ_ONCE(rknpu_dev->soft_reseting)) {
+		spin_unlock_irqrestore(&rknpu_dev->irq_lock, flags);
+		REG_WRITE(RKNPU_INT_CLEAR, RKNPU_OFFSET_INT_CLEAR);
+		return IRQ_HANDLED;
+	}
+	job = subcore_data->job;
 	if (!job) {
 		spin_unlock_irqrestore(&rknpu_dev->irq_lock, flags);
 		REG_WRITE(RKNPU_INT_CLEAR, RKNPU_OFFSET_INT_CLEAR);
