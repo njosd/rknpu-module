@@ -100,3 +100,24 @@ The Panther X2 target is RK3566 with one NPU core and one NPU IRQ (num_irqs=1, c
 The controlling minimal sequence is: close the valid single-core IRQ entry; prevent new dispatch while abort/recovery owns the device; detach the affected core0 job and account for its queue/slot/task state exactly once; wait for an already-running IRQ handler where required; perform and check reset/IOMMU restoration; release job/domain/task resources only when hardware access is known to be stopped. If recovery cannot be proven safe, remain fail-closed and retain any resources that may still be DMA-referenced.
 
 This decision retires design scope, not generic driver support or historical evidence. Do not delete old reports, commits, or patch files as part of this decision. Any legacy active patch/script retirement remains gated on the exact NB 6.1.194 module build and reference search.
+
+
+## Scope freeze / deferred items — do not re-audit during this migration (2026-12-17)
+
+The following decisions are closed for the current Panther RK3566 migration. They are intentionally **not deleted** from history or generic driver support. Treat them as deferred/out of scope unless new, concrete NB 6.1.194 build evidence or a demonstrated single-core runtime-path defect directly requires reconsideration.
+
+| Item | Explicit status | Handling in this migration |
+|---|---|---|
+| A2b multi-core peer-slot / peer-queue cleanup | **OUT OF SCOPE — DO NOT REOPEN** | Panther has one NPU core/IRQ. Do not add Panther-specific peer-core work or remove generic multi-SoC support. |
+| A3a full recovery state machine, saved IRQ registry, generic dispatch-inflight framework | **DEFERRED — DO NOT IMPLEMENT / RE-AUDIT** | No broad framework. Retain only the smallest gate proven necessary to close the single-core abort/reset dispatch window. |
+| A4 broad synchronous/NONBLOCK unification | **DEFERRED — DO NOT REOPEN** | No broad parameter/lifecycle refactor. A narrow fix requires a demonstrated single-core lifetime defect. |
+| Synchronous submit-argument deep copy | **CONDITIONAL — NOT A MIGRATION TASK** | Reconsider only if a job demonstrably retains the caller's argument beyond ioctl return; do not copy the full structure speculatively. |
+| Detailed A3b correctness review | **DEFERRED UNTIL MIGRATION CLOSEOUT** | Existing driver implementation is the baseline. Do not repeat its audit while closing legacy asset migration. |
+| Panther 0001 devfreq-disable patch | **NOT MIGRATED — EVIDENCE GATE** | Do not apply or redesign it unless the exact NB 6.1.194 module build reports a devfreq API/symbol blocker. |
+| Legacy copies of 0002/0003/0004 and GEM compatibility script | **RETIREMENT PENDING — DO NOT DELETE YET** | Their driver-side equivalents are present; keep the Panther copies until exact NB build passes and repository-wide reference checks are complete. Then retire only duplicate driver-local copies, preserving history and platform assets. |
+
+### Latest CI checkpoint
+
+Run 49976880412 is still in progress at the latest check. Checkout, cross-compiler installation, exact NB artifact download, and restoration of the omitted ARM64 generator files succeeded. Prepare kernel host build tools is still running; the driver compile and evidence upload have not started. This is a host-preparation wait, not a driver-source failure. Do not trigger a duplicate run or change driver source until this run produces a result.
+
+These labels are scope controls to prevent repeated review. They do not claim runtime validation and do not authorize deletion, merge, packaging, or device changes.
