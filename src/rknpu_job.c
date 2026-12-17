@@ -652,7 +652,7 @@ static void rknpu_job_abort(struct rknpu_job *job)
 
 	rknpu_job_detach(job);
 	rknpu_job_iommu_domain_put(job);
-	if (job->fence) {
+	if (job->fence && !(job->flags & RKNPU_JOB_RESET_DONE)) {
 		dma_fence_set_error(job->fence, job->ret);
 		dma_fence_signal(job->fence);
 	}
