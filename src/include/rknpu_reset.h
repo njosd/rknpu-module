@@ -13,7 +13,7 @@
 
 int rknpu_reset_get(struct rknpu_device *rknpu_dev);
 
-int rknpu_soft_reset(struct rknpu_device *rknpu_dev);
+int rknpu_soft_reset(struct rknpu_device *rknpu_dev, bool require_idle);
 void rknpu_soft_reset_done(struct rknpu_device *rknpu_dev);
 
 #endif
