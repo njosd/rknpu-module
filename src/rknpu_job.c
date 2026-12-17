@@ -635,6 +635,18 @@ static void rknpu_job_abort(struct rknpu_job *job)
 	if (reset_required) {
 		LOG_ERROR("job timeout, flags: %#x:\n", job->flags);
 		ret = rknpu_job_reset_and_cancel(rknpu_dev, -ETIMEDOUT);
+		if (ret == -EBUSY && READ_ONCE(rknpu_dev->soft_reseting)) {
+			int core_index =
+				rknpu_wait_core_index(job->args->core_mask);
+
+			/* Another reset owner may be detaching this same job. */
+			wait_event_timeout(
+				rknpu_dev->subcore_datas[core_index].job_done_wq,
+				job->flags & RKNPU_JOB_RESET_DONE,
+				msecs_to_jiffies(5000));
+			if (job->flags & RKNPU_JOB_RESET_DONE)
+				ret = 0;
+		}
 		if (ret) {
 			/*
 			 * Reset did not prove the hardware quiescent. Keep the
