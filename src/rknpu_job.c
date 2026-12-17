@@ -237,7 +237,9 @@ static inline int rknpu_job_wait(struct rknpu_job *job)
 			list_for_each_entry_safe(
 				entry, q, &subcore_data->todo_list, head[i]) {
 				if (entry == job) {
-					list_del(&job->head[i]);
+					list_del_init(&job->head[i]);
+					subcore_data->task_num -=
+						rknpu_get_task_number(job, i);
 					break;
 				}
 			}
@@ -501,8 +503,8 @@ static void rknpu_job_done(struct rknpu_job *job, int ret, int core_index)
 
 		rknpu_job_iommu_domain_put(job);
 
-		job->flags |= RKNPU_JOB_DONE;
 		job->ret = ret;
+		job->flags |= RKNPU_JOB_DONE;
 
 		if (job->fence)
 			dma_fence_signal(job->fence);
