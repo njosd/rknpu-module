@@ -503,6 +503,8 @@ static void rknpu_job_done(struct rknpu_job *job, int ret, int core_index)
 	unsigned long flags;
 	int max_submit_number = rknpu_dev->config->max_submit_number;
 
+	subcore_data = &rknpu_dev->subcore_datas[core_index];
+
 	if (atomic_inc_return(&job->submit_count[core_index]) <
 	    (rknpu_get_task_number(job, core_index) + max_submit_number - 1) /
 		    max_submit_number) {
@@ -527,8 +529,6 @@ static void rknpu_job_done(struct rknpu_job *job, int ret, int core_index)
 				       dispatch_flags);
 		return;
 	}
-
-	subcore_data = &rknpu_dev->subcore_datas[core_index];
 
 	spin_lock_irqsave(&rknpu_dev->irq_lock, flags);
 	subcore_data->job = NULL;
