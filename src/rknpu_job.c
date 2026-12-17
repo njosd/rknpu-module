@@ -621,9 +621,10 @@ static void rknpu_job_detach(struct rknpu_job *job)
 static void rknpu_job_abort(struct rknpu_job *job)
 {
 	struct rknpu_device *rknpu_dev = job->rknpu_dev;
+	bool timed_out = job->ret == -ETIMEDOUT;
 	int ret = 0;
 
-	if (job->ret == -ETIMEDOUT) {
+	if (timed_out) {
 		LOG_ERROR("job timeout, flags: %#x:\n", job->flags);
 		ret = rknpu_soft_reset(rknpu_dev);
 		if (ret) {
@@ -636,23 +637,23 @@ static void rknpu_job_abort(struct rknpu_job *job)
 				  ret);
 			return;
 		}
+	} else {
+		LOG_ERROR(
+			"job abort, flags: %#x, ret: %d, elapsed time: %lldus\n",
+			job->flags, job->ret,
+			ktime_us_delta(ktime_get(), job->timestamp));
 	}
 
 	rknpu_job_detach(job);
 	rknpu_job_iommu_domain_put(job);
 	rknpu_job_cleanup(job);
 
-	if (job->ret == -ETIMEDOUT) {
+	if (timed_out) {
 		int i;
 
 		rknpu_soft_reset_done(rknpu_dev);
 		for (i = 0; i < rknpu_dev->config->num_irqs; i++)
 			rknpu_job_next(rknpu_dev, i);
-	} else {
-		LOG_ERROR(
-			"job abort, flags: %#x, ret: %d, elapsed time: %lldus\n",
-			job->flags, job->ret,
-			ktime_us_delta(ktime_get(), job->timestamp));
 	}
 }
 
