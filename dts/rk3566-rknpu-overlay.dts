@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: (GPL-2.0+ OR MIT)
 /*
- * DT overlay for RK3566 NPU support (non-IOMMU mode).
+ * DT overlay for RK3566 NPU support (IOMMU enabled).
  *
  * Adds the RKNPU device node, power domain, OPP table, and IOMMU
  * node (disabled) to any RK3566 board whose base DTB includes
@@ -106,7 +106,7 @@
 	};
 
 	/*
-	 * IOMMU for NPU — disabled for now
+	 * IOMMU for NPU — enabled and attached to NPU
 	 */
 	rknpu_mmu: iommu@fde4b000 {
 		compatible = "rockchip,rk3568-iommu";
