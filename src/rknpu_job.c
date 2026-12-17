@@ -752,7 +752,10 @@ static void rknpu_job_timeout_clean(struct rknpu_device *rknpu_dev,
 	struct rknpu_job *job = NULL;
 	struct rknpu_subcore_data *subcore_data = NULL;
 	unsigned long flags;
-	int i, j, ret;
+	int i, ret;
+
+	if (core_mask == RKNPU_CORE_AUTO_MASK)
+		core_mask = rknpu_dev->config->core_mask;
 
 	/* Only start recovery for an active job that has actually timed out. */
 	for (i = 0; i < rknpu_dev->config->num_irqs; i++) {
