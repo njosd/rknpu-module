@@ -130,6 +130,11 @@ static void rknpu_job_cleanup_work(struct work_struct *work)
 	struct rknpu_job *job =
 		container_of(work, struct rknpu_job, cleanup_work);
 
+	/*
+	 * IRQ/reset completion may race the tail of the async submit ioctl.
+	 * Do not free the job until that caller has copied its return fields.
+	 */
+	wait_for_completion(&job->submit_done);
 	rknpu_job_cleanup(job);
 }
 
@@ -174,8 +179,10 @@ static inline struct rknpu_job *rknpu_job_alloc(struct rknpu_device *rknpu_dev,
 	*job->args = *args;
 	job->args_owner = true;
 
-	if (args->flags & RKNPU_JOB_NONBLOCK)
+	if (args->flags & RKNPU_JOB_NONBLOCK) {
+		init_completion(&job->submit_done);
 		INIT_WORK(&job->cleanup_work, rknpu_job_cleanup_work);
+	}
 
 	return job;
 }
@@ -874,6 +881,8 @@ static int rknpu_submit(struct rknpu_device *rknpu_dev,
 			struct rknpu_submit *args)
 {
 	struct rknpu_job *job = NULL;
+	unsigned long flags;
+	bool reset_done;
 	int ret = -EINVAL;
 
 	if (READ_ONCE(rknpu_dev->iommu_faulted))
@@ -959,9 +968,22 @@ static int rknpu_submit(struct rknpu_device *rknpu_dev,
 		rknpu_job_timeout_clean(rknpu_dev, job->args->core_mask);
 		rknpu_job_schedule(job);
 		args->core_mask = job->args->core_mask;
+
+		/*
+		 * The IRQ/reset cleanup worker owns eventual destruction after
+		 * the job is queued. Snapshot its status before releasing the
+		 * submit-side reference to the job's storage.
+		 */
+		spin_lock_irqsave(&rknpu_dev->irq_lock, flags);
 		ret = job->ret;
+		reset_done = !!(job->flags & RKNPU_JOB_RESET_DONE);
+		spin_unlock_irqrestore(&rknpu_dev->irq_lock, flags);
+		complete_all(&job->submit_done);
+
 		if (ret) {
-			rknpu_job_abort(job);
+			/* Reset already queued cleanup_work for this job. */
+			if (!reset_done)
+				rknpu_job_abort(job);
 			return ret;
 		}
 	} else {
