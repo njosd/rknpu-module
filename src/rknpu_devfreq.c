@@ -229,7 +229,6 @@ int rknpu_devfreq_init(struct rknpu_device *rknpu_dev)
 		goto err_remove_governor;
 	}
 
-	rknpu_dev->current_freq = clk_get_rate(rknpu_dev->clks[0].clk);
 	rknpu_dev->ondemand_freq = rknpu_dev->current_freq;
 	if (rknpu_dev->vdd)
 		rknpu_dev->current_volt = regulator_get_voltage(rknpu_dev->vdd);
