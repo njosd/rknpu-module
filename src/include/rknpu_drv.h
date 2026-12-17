@@ -149,6 +149,7 @@ struct rknpu_device {
 	int bypass_irq_handler;
 	int bypass_soft_reset;
 	bool soft_reseting;
+	bool iommu_faulted;
 	struct device *genpd_dev_npu0;
 	struct device *genpd_dev_npu1;
 	struct device *genpd_dev_npu2;
