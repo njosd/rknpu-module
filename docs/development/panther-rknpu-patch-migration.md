@@ -1,5 +1,60 @@
 # Panther RKNPU patch migration
 
+## Current closeout addendum — 2026-12-17
+
+This addendum is authoritative for the current candidate and supersedes older status notes below where they differ.
+
+### Frozen candidate and branch integration
+
+- Draft PR: [#3](https://github.com/njosd/rknpu-module/pull/3), still Open / Draft; do not merge the PR as part of source-only validation.
+- Candidate branch: `work/rknpu-a2b-a3-minimal-recovery-20261217`.
+- Integrated platform baseline: `3419553ca18188461dee9f4253729324d978d6e8`.
+- Current integrated candidate commit: `ae9f67efc41faf954c3b55df6ca6003287a5b002`.
+- Candidate is up to date with the target branch (70 commits ahead, 0 behind).
+- The integration preserves the existing OPP/IOMMU work and the devfreq initial-frequency correction. It does not reopen A2b multi-core cleanup, A3a generic state-machine work, or A4 broad synchronization changes.
+
+### NB 6.1.194 module build evidence
+
+- Validation run: [panther-x2-armbian Actions #50074383160](https://github.com/njosd/panther-x2-armbian/actions/runs/50074383160), job `154378034696`.
+- Exact NB headers artifact: run `49060568694`, artifact `16656840085`; no kernel Image rebuild was performed.
+- Kernel source commit: `617de09a01778f2dd32faab2a3dc2630bded7eeb`.
+- Driver source actually checked out by CI: `ae9f67efc41faf954c3b55df6ca6003287a5b002`.
+- Module: `rknpu.ko`, driver version `0.9.8`, vermagic `6.1.194-legacy-rockchip64 SMP preempt mod_unload aarch64`, ELF64 AArch64.
+- Module SHA256: `5789af2376b969564259b423c72510fa3206f98052df31860ea14a94d735aaf0`.
+- NB #44 per-task stack-canary flags used for the external module: `-mstack-protector-guard=sysreg -mstack-protector-guard-reg=sp_el0 -mstack-protector-guard-offset=1168`.
+
+### Final three-layer Panther X2 device-tree source
+
+The final default composition is **Base Resource -> IOMMU -> OPP/Devfreq**. Layering is only source/build separation; IOMMU and OPP remain included in the default combined result.
+
+1. `dts/rk3566-rknpu-overlay.dts`: NPU MMIO/IRQ, SCMI and local clocks, resets, NPU power-domain, `pm_qos`, and `vdd_npu` with `regulator-always-on`.
+2. `dts/rk3566-rknpu-iommu-overlay.dts`: `rockchip,rk3568-iommu` at `0xfde4b000`, enabled and attached to the NPU with `iommus = <&rknpu_mmu>`.
+3. `dts/rk3566-rknpu-opp-overlay.dts`: OPP v2 and the 600 MHz initial local-clock assignment.
+
+The enabled OPP frequencies are 200, 297, 400, 600, 700, 800, and 900 MHz. The 1000 MHz point remains present but disabled. The voltage values are candidate settings, not electrically validated Panther X2 limits. PVTPLL SCMI config bytes remain BL31/SCMI-side behavior; they are not DTS OPP properties and are not changed by these overlays.
+
+The NB #44 DTB composition test passed with the following artifacts:
+
+| Artifact | SHA256 |
+|---|---|
+| Base Resource DTBO | `35468833d8f78a77763c04e376155c815f720faac5fc7d59f24e41a0c8285a68` |
+| IOMMU DTBO | `40b2b600c2020e9d432709bb122ccfed882d7095c8a07095eb368cced1f1c880` |
+| OPP/Devfreq DTBO | `0e4a1304951b008050c9c2f880cfb5f7bf070c89a36ce16f6fc5aa31c3ddd3f1` |
+| Combined Panther X2 DTB | `6e20d58186ced386d2aedc4b90d11f251e13f605c9806ed3e3c6ca7b111fd075` |
+
+The CI assertions verified exported symbols, NPU/IOMMU phandle equality, NPU and IOMMU status, all seven enabled OPP frequencies, disabled 1 GHz OPP, 600 MHz assigned clock, `regulator-always-on`, and `pm_qos`. DTC emits overlay-context warnings about inherited address/size cells and interrupt-parent; these are recorded, not silently suppressed. The final `fdtoverlay` composition and structural assertions passed.
+
+### Validation boundary and remaining work
+
+- Verified: source integration, NB #44 module compile/link/modpost, module metadata/ELF architecture, three DTBO builds, ordered overlay composition, and static merged-DTB assertions.
+- Not verified: module load, NPU probe, IOMMU attach/DMA mapping, runtime Devfreq transitions, PVTPLL behavior on the board, RKNN model inference, or Immich backend integration.
+- RKNN Runtime is a separate userspace deliverable, not part of `rknpu.ko`. Runtime 2.5.0 is only a candidate; SDK binary redistribution terms remain unresolved. Do not add the proprietary Runtime binary to this repository or public CI artifacts.
+- NC/NB multi-layer manifest/builder integration, package construction, cache validation, and separate/bundle output remain pending.
+- No device installation, module loading, overlay application, SCMI RATE_SET, firmware write, or eMMC operation is authorized by this source-only checkpoint.
+
+---
+
+
 Status: driver-source migration and repository closeout complete for the NB 6.1.194 compile-validation phase. Retired legacy Panther files are retained for provenance; no historical reports or platform assets were deleted.
 Target branch: `work/migrate-panther-rknpu-patches-20261217`
 Base: `1a5f5f096d0a4d5a5c5cdfed774c7f130126789f`
