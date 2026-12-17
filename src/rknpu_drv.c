@@ -1195,7 +1195,7 @@ static int rknpu_register_irq(struct platform_device *pdev,
 			}
 
 			rknpu_dev->irqs[i] = irq;
-		ret = devm_request_irq(dev, irq,
+			ret = devm_request_irq(dev, irq,
 					       config->irqs[i].irq_hdl,
 					       IRQF_SHARED, dev_name(dev),
 					       rknpu_dev);
@@ -1204,7 +1204,7 @@ static int rknpu_register_irq(struct platform_device *pdev,
 					      config->irqs[i].name, ret);
 				return ret;
 			}
-		rknpu_dev->irq_requested[i] = true;
+			rknpu_dev->irq_requested[i] = true;
 		}
 	} else {
 		/* no irq names in dts */
