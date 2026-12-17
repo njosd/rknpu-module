@@ -634,18 +634,17 @@ static void rknpu_job_abort(struct rknpu_job *job)
 
 	if (reset_required) {
 		LOG_ERROR("job timeout, flags: %#x:\n", job->flags);
-		ret = rknpu_soft_reset(rknpu_dev);
+		ret = rknpu_job_reset_and_cancel(rknpu_dev, -ETIMEDOUT);
 		if (ret) {
 			/*
 			 * Reset did not prove the hardware quiescent. Keep the
-			 * dispatch gate, job allocation and IOMMU reference alive:
-			 * an IRQ or DMA engine may still reference this job.
+			 * dispatch gate, job allocation and IOMMU reference alive.
 			 */
 			LOG_ERROR("soft reset failed (%d); retaining timed-out job\n",
 				  ret);
 			return;
 		}
-	} else {
+	} else if (!timed_out) {
 		LOG_ERROR(
 			"job abort, flags: %#x, ret: %d, elapsed time: %lldus\n",
 			job->flags, job->ret,
@@ -659,14 +658,6 @@ static void rknpu_job_abort(struct rknpu_job *job)
 		dma_fence_signal(job->fence);
 	}
 	rknpu_job_cleanup(job);
-
-	if (reset_required) {
-		int i;
-
-		rknpu_soft_reset_done(rknpu_dev);
-		for (i = 0; i < rknpu_dev->config->num_irqs; i++)
-			rknpu_job_next(rknpu_dev, i);
-	}
 }
 
 static inline uint32_t rknpu_fuzz_status(uint32_t status)
@@ -766,6 +757,60 @@ irqreturn_t rknpu_core2_irq_handler(int irq, void *data)
 	return rknpu_irq_handler(irq, data, 2);
 }
 
+int rknpu_job_reset_and_cancel(struct rknpu_device *rknpu_dev, int error)
+{
+	struct rknpu_job *job = NULL;
+	struct rknpu_subcore_data *subcore_data = NULL;
+	unsigned long flags;
+	int i, ret;
+
+	ret = rknpu_soft_reset(rknpu_dev);
+	if (ret)
+		return ret;
+
+	/*
+	 * Reset has stopped the hardware and synchronized registered IRQs.
+	 * Detach every active/queued job before allowing dispatch again.
+	 */
+	for (i = 0; i < rknpu_dev->config->num_irqs; i++) {
+		for (;;) {
+			spin_lock_irqsave(&rknpu_dev->irq_lock, flags);
+			subcore_data = &rknpu_dev->subcore_datas[i];
+			job = subcore_data->job;
+			if (!job && !list_empty(&subcore_data->todo_list))
+				job = list_first_entry(&subcore_data->todo_list,
+						       struct rknpu_job, head[i]);
+			if (job) {
+				job->ret = error;
+				job->flags |= RKNPU_JOB_DONE |
+					      RKNPU_JOB_RESET_DONE;
+			}
+			spin_unlock_irqrestore(&rknpu_dev->irq_lock, flags);
+
+			if (!job)
+				break;
+
+			rknpu_job_detach(job);
+			/* Drop domain references before reopening dispatch. */
+			rknpu_job_iommu_domain_put(job);
+			if (job->fence) {
+				dma_fence_set_error(job->fence, error);
+				dma_fence_signal(job->fence);
+			}
+			if (job->flags & RKNPU_JOB_ASYNC)
+				schedule_work(&job->cleanup_work);
+			else
+				wake_up_all(&subcore_data->job_done_wq);
+		}
+	}
+
+	rknpu_soft_reset_done(rknpu_dev);
+	for (i = 0; i < rknpu_dev->config->num_irqs; i++)
+		rknpu_job_next(rknpu_dev, i);
+
+	return 0;
+}
+
 static void rknpu_job_timeout_clean(struct rknpu_device *rknpu_dev,
 				    int core_mask)
 {
@@ -797,52 +842,10 @@ static void rknpu_job_timeout_clean(struct rknpu_device *rknpu_dev,
 	if (!job)
 		return;
 
-	ret = rknpu_soft_reset(rknpu_dev);
-	if (ret) {
+	ret = rknpu_job_reset_and_cancel(rknpu_dev, -ETIMEDOUT);
+	if (ret)
 		LOG_ERROR("timeout recovery reset failed: %d; dispatch remains frozen\n",
 			  ret);
-		return;
-	}
-
-	/*
-	 * Reset has stopped the hardware and synchronized registered IRQs.
-	 * Detach every active/queued job before allowing dispatch again.
-	 */
-	for (i = 0; i < rknpu_dev->config->num_irqs; i++) {
-		for (;;) {
-			spin_lock_irqsave(&rknpu_dev->irq_lock, flags);
-			subcore_data = &rknpu_dev->subcore_datas[i];
-			job = subcore_data->job;
-			if (!job && !list_empty(&subcore_data->todo_list))
-				job = list_first_entry(&subcore_data->todo_list,
-						       struct rknpu_job, head[i]);
-			if (job) {
-				job->ret = -ETIMEDOUT;
-				job->flags |= RKNPU_JOB_DONE |
-					      RKNPU_JOB_RESET_DONE;
-			}
-			spin_unlock_irqrestore(&rknpu_dev->irq_lock, flags);
-
-			if (!job)
-				break;
-
-			rknpu_job_detach(job);
-			/* Drop the job's domain reference before reopening dispatch. */
-			rknpu_job_iommu_domain_put(job);
-			if (job->fence) {
-				dma_fence_set_error(job->fence, job->ret);
-				dma_fence_signal(job->fence);
-			}
-			if (job->flags & RKNPU_JOB_ASYNC)
-				schedule_work(&job->cleanup_work);
-			else
-				wake_up_all(&subcore_data->job_done_wq);
-		}
-	}
-
-	rknpu_soft_reset_done(rknpu_dev);
-	for (i = 0; i < rknpu_dev->config->num_irqs; i++)
-		rknpu_job_next(rknpu_dev, i);
 }
 
 static int rknpu_submit(struct rknpu_device *rknpu_dev,
