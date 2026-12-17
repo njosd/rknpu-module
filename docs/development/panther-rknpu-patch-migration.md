@@ -9,16 +9,16 @@ This addendum is authoritative for the current candidate and supersedes older st
 - Draft PR: [#3](https://github.com/njosd/rknpu-module/pull/3), still Open / Draft; do not merge the PR as part of source-only validation.
 - Candidate branch: `work/rknpu-a2b-a3-minimal-recovery-20261217`.
 - Integrated platform baseline: `3419553ca18188461dee9f4253729324d978d6e8`.
-- Current integrated candidate commit: `ae9f67efc41faf954c3b55df6ca6003287a5b002`.
-- Candidate is up to date with the target branch (70 commits ahead, 0 behind).
+- Current code candidate commit: `8be8d4ad3885b0480a5aae4619392fff89230698` (the tested Makefile update is included).
+- Candidate is up to date with the target branch (72 commits ahead, 0 behind).
 - The integration preserves the existing OPP/IOMMU work and the devfreq initial-frequency correction. It does not reopen A2b multi-core cleanup, A3a generic state-machine work, or A4 broad synchronization changes.
 
 ### NB 6.1.194 module build evidence
 
-- Validation run: [panther-x2-armbian Actions #50074383160](https://github.com/njosd/panther-x2-armbian/actions/runs/50074383160), job `154378034696`.
+- Validation run: [panther-x2-armbian Actions #50075500590](https://github.com/njosd/panther-x2-armbian/actions/runs/50075500590), job `154381964080`.
 - Exact NB headers artifact: run `49060568694`, artifact `16656840085`; no kernel Image rebuild was performed.
 - Kernel source commit: `617de09a01778f2dd32faab2a3dc2630bded7eeb`.
-- Driver source actually checked out by CI: `ae9f67efc41faf954c3b55df6ca6003287a5b002`.
+- Driver source actually checked out by CI: `8be8d4ad3885b0480a5aae4619392fff89230698`.
 - Module: `rknpu.ko`, driver version `0.9.8`, vermagic `6.1.194-legacy-rockchip64 SMP preempt mod_unload aarch64`, ELF64 AArch64.
 - Module SHA256: `5789af2376b969564259b423c72510fa3206f98052df31860ea14a94d735aaf0`.
 - NB #44 per-task stack-canary flags used for the external module: `-mstack-protector-guard=sysreg -mstack-protector-guard-reg=sp_el0 -mstack-protector-guard-offset=1168`.
@@ -30,6 +30,8 @@ The final default composition is **Base Resource -> IOMMU -> OPP/Devfreq**. Laye
 1. `dts/rk3566-rknpu-overlay.dts`: NPU MMIO/IRQ, SCMI and local clocks, resets, NPU power-domain, `pm_qos`, and `vdd_npu` with `regulator-always-on`.
 2. `dts/rk3566-rknpu-iommu-overlay.dts`: `rockchip,rk3568-iommu` at `0xfde4b000`, enabled and attached to the NPU with `iommus = <&rknpu_mmu>`.
 3. `dts/rk3566-rknpu-opp-overlay.dts`: OPP v2 and the 600 MHz initial local-clock assignment.
+
+The RKNPU repository `Makefile` `dtbo` target now builds all three DTBOs independently; `install-dtbo` preserves the same 00/Base, 10/IOMMU, 20/OPP ordering. NB #44 CI #500755 exercised this Makefile target (not a parallel hand-written compiler loop). Evidence artifact: `17126901977`, ZIP SHA256 `364e69897b3a45974929ec4c49a297a76f9d4656c09413ec3496268aba8e3a57`.
 
 The enabled OPP frequencies are 200, 297, 400, 600, 700, 800, and 900 MHz. The 1000 MHz point remains present but disabled. The voltage values are candidate settings, not electrically validated Panther X2 limits. PVTPLL SCMI config bytes remain BL31/SCMI-side behavior; they are not DTS OPP properties and are not changed by these overlays.
 
