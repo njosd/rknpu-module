@@ -1,6 +1,6 @@
 # A3b IOMMU fail-closed and soft-reset recovery review
 
-Status: design review synchronized; implementation and build validation are pending.
+Status: scoped implementation committed on the development branch; source-level review is in progress; build and runtime validation are pending.
 
 Target branch: `work/a3b-iommu-fail-closed-20261217`
 Base: `d54da0ea6c2e9fe86b1fef9472a3943dc65edd89`
@@ -82,4 +82,4 @@ Add fast rejection in `rknpu_submit()` for `iommu_faulted` (`-EIO`) and `soft_re
 - The six relevant source files on this branch were fetched and their blob SHAs matched the previously reviewed upstream base files. The five implementation files therefore start from the reviewed source versions.
 - Linux IOMMU core behavior was reviewed against upstream Linux v6.1.194: after a failed attach, the core does not automatically restore the driver's previous custom domain. The driver's explicit source-domain reattach attempt is therefore intentional. The exact NB 6.1.194 tree has not yet been fully diffed against that upstream implementation.
 - Lock-order review found no reverse `domain_lock` acquisition in the reviewed reset call paths. `rknpu_iommu_domain_put()` does not acquire `domain_lock`, so the reset lock hold does not prevent outstanding job references from being returned.
-- This document records the intended patch scope, not a claim that the code has been changed, applied, compiled, or runtime-tested. Those checks remain pending.
+- The five implementation files have now been changed on the target branch. Source blobs were re-fetched for a first-pass review; no compile, `git apply --check`, CI build, or runtime test has yet been completed. Treat this as an in-progress patch, not a validated release.
