@@ -10,6 +10,7 @@
 #include <linux/spinlock.h>
 #include <linux/dma-fence.h>
 #include <linux/irq.h>
+#include <linux/atomic.h>
 
 #include <drm/drm_device.h>
 
@@ -49,6 +50,7 @@ struct rknpu_job {
 	ktime_t hw_elapse_time;
 	atomic_t submit_count[RKNPU_MAX_CORES];
 	int iommu_domain_id;
+	atomic_t iommu_domain_ref_held;
 };
 
 irqreturn_t rknpu_core0_irq_handler(int irq, void *data);
