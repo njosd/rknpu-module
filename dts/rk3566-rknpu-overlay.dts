@@ -25,6 +25,9 @@
 #include <dt-bindings/interrupt-controller/irq.h>
 #include <dt-bindings/power/rk3568-power.h>
 
+/* SCMI clock descriptor order: CPU=0, GPU=1, NPU=2, DDR=3. */
+#define SCMI_CLK_NPU 2
+
 /* 1. NPU power domain ------------------------------------------------- */
 
 &power {
