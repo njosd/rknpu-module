@@ -117,7 +117,7 @@ The following decisions are closed for the current Panther RK3566 migration. The
 | A2b multi-core peer-slot / peer-queue cleanup | **OUT OF SCOPE — DO NOT REOPEN** | Panther has one NPU core/IRQ. Do not add Panther-specific peer-core work or remove generic multi-SoC support. |
 | A3a full recovery state machine, saved IRQ registry, generic dispatch-inflight framework | **DEFERRED — DO NOT IMPLEMENT / RE-AUDIT** | No broad framework. Retain only the smallest gate proven necessary to close the single-core abort/reset dispatch window. |
 | A4 broad synchronous/NONBLOCK unification | **DEFERRED — DO NOT REOPEN** | No broad parameter/lifecycle refactor. A narrow fix requires a demonstrated single-core lifetime defect. |
-| Synchronous submit-argument deep copy | **CONDITIONAL — NOT A MIGRATION TASK** | Reconsider only if a job demonstrably retains the caller's argument beyond ioctl return; do not copy the full structure speculatively. |
+| Synchronous submit-argument deep copy | **REQUIRED BY FAIL-CLOSED RETENTION CANDIDATE** | A reset failure intentionally retains the job after ioctl return; the job must not retain a pointer into the caller's expired argument storage. Candidate copies the submit structure into the job allocation. |
 | Detailed A3b correctness review | **DEFERRED TO A SEPARATE RUNTIME/REVIEW PHASE** | Existing driver implementation is the baseline. Do not repeat its audit as part of the completed source migration. |
 | Panther 0001 devfreq-disable patch | **NOT MIGRATED — NOT REQUIRED FOR NB COMPILE** | Exact NB build compiled `rknpu_devfreq.o` without it. Retain as provenance only; devfreq runtime remains unverified. |
 | Legacy copies of 0002/0003/0004 and GEM compatibility script | **RETIRED DUPLICATES — PROVENANCE ONLY** | Driver-side equivalents are present and NB build passed. Keep the old files as history; do not apply/execute them. |
@@ -125,6 +125,15 @@ The following decisions are closed for the current Panther RK3566 migration. The
 ### Latest CI checkpoint
 
 Run 49985799206 completed successfully. The exact NB 6.1.194 module build and evidence upload are complete. Documentation, workflow retirement and reference classification are also complete in the migration PR branches. Do not repeat the same build or reopen the earlier host-tool failures.
+
+## A2b/A3 minimum recovery patch candidate (2026-12-17)
+
+- Candidate branch: `work/rknpu-a2b-a3-minimal-recovery-20261217`; Draft PR [#3](https://github.com/njosd/rknpu-module/pull/3).
+- Changes under review: reset gate serialized with queue insertion/job claiming/IRQ completion; registered IRQ numbers retained for `synchronize_irq()`; reset success keeps dispatch frozen until caller detaches stale jobs and drops domain references; overlapping reset attempts rejected; reset bypass/lock contention and reset/IOMMU errors remain fail-closed.
+- Job lifecycle changes: initialize every per-core list node; detach active/queued references before free; fix queued task accounting; use private submit-argument storage for jobs that may be retained; propagate timeout results to synchronous waiters and output fences; handle IRQ completion at the timeout boundary.
+- Scope remains RK3566 single-core runtime path. No A4-wide refactor, generic recovery framework, or new multi-core Panther-specific repair.
+- **Validation pending:** this candidate has not yet been built against NB #44 / Linux 6.1.194. The earlier successful run 49985799206 validates only the migration/A3b baseline, not this candidate. No runtime/device validation is claimed.
+
 
 These labels are scope controls to prevent repeated review. They do not claim runtime validation and do not authorize deletion, merge, packaging, or device changes.
 
