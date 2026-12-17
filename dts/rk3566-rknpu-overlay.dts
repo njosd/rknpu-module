@@ -10,8 +10,8 @@
  *   - NPU power domain and its transition clocks
  *   - existing vdd_npu regulator
  *
- * Optional IOMMU and OPP/devfreq descriptions are intentionally staged
- * separately. No frequency is assigned by this base-resource overlay.
+ * IOMMU and OPP/devfreq are separate overlays and are applied after
+ * this base-resource overlay.
  */
 
 /dts-v1/;
@@ -32,13 +32,14 @@
 		clocks = <&cru ACLK_NPU_PRE>,
 			 <&cru HCLK_NPU_PRE>,
 			 <&cru PCLK_NPU_PRE>;
+		pm_qos = <&qos_npu>;
 		#power-domain-cells = <0>;
 	};
 };
 
 /* Base NPU hardware resources only; optional features are added later. */
 &{/} {
-	npu@fde40000 {
+	rknpu: npu@fde40000 {
 		compatible = "rockchip,rk3568-rknpu", "rockchip,rknpu";
 		reg = <0x00 0xfde40000 0x00 0x10000>;
 		interrupts = <GIC_SPI 151 IRQ_TYPE_LEVEL_HIGH>;
@@ -54,4 +55,13 @@
 		rknpu-supply = <&vdd_npu>;
 		status = "okay";
 	};
+};
+
+/*
+ * Preserve the established Panther X2 supply policy. This prevents
+ * DCDC_REG4 (vdd_npu) from being disabled before the NPU consumer is
+ * active, which previously caused NPU power-domain enable timeouts.
+ */
+&vdd_npu {
+	regulator-always-on;
 };
