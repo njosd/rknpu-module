@@ -21,6 +21,7 @@
 #define RKNPU_JOB_DONE (1 << 0)
 #define RKNPU_JOB_ASYNC (1 << 1)
 #define RKNPU_JOB_DETACHED (1 << 2)
+#define RKNPU_JOB_RESET_DONE (1 << 3)
 
 #define RKNPU_CORE_AUTO_MASK 0x00
 #define RKNPU_CORE0_MASK 0x01
