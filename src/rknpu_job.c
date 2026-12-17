@@ -764,7 +764,7 @@ int rknpu_job_reset_and_cancel(struct rknpu_device *rknpu_dev, int error)
 	unsigned long flags;
 	int i, ret;
 
-	ret = rknpu_soft_reset(rknpu_dev);
+	ret = rknpu_soft_reset(rknpu_dev, error == -ECANCELED);
 	if (ret)
 		return ret;
 
