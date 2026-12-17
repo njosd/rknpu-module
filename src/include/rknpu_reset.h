@@ -8,6 +8,7 @@
 #define __LINUX_RKNPU_RESET_H
 
 #include <linux/reset.h>
+#include <linux/types.h>
 
 #include "rknpu_drv.h"
 
