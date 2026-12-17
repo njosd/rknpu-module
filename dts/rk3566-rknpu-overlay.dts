@@ -25,6 +25,11 @@
 #include <dt-bindings/interrupt-controller/irq.h>
 #include <dt-bindings/power/rk3568-power.h>
 
+/* NB 6.1.194 rk3568-cru.h omits the RK3568 SCMI clock indices. */
+#ifndef SCMI_CLK_NPU
+#define SCMI_CLK_NPU 2
+#endif
+
 /* 1. NPU power domain ------------------------------------------------- */
 
 &power {
