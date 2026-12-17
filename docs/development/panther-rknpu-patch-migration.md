@@ -56,3 +56,26 @@ The exact NB #44 headers artifact is reused; the kernel and Armbian image are no
 - The A3b implementation is already in the driver repository and is not part of this legacy-patch migration; do not copy it again.
 - This inventory is source review only. It does not establish module runtime correctness on Panther X2.
 - Do not merge the migration branch or the A3b draft PR as part of this work.
+
+## Lifecycle workstream ownership audit (2026-12-17)
+
+This section separates lifecycle work from the legacy Linux 6.1 compatibility patch inventory above. It records repository ownership and migration disposition; it does not claim that every lifecycle design item is implemented or runtime-validated.
+
+| Workstream | Driver-side source evidence | Panther-side source/design evidence | Disposition |
+|---|---|---|---|
+| A1 — shared IRQ validation | `src/rknpu_job.c:rknpu_irq_handler()`; migration commit `c8293d1e3cea`. | `patches/rknpu/0004-fix-shared-irq-validation-before-job-entry.patch`; A1 design report identifies the same handler and patch. | Driver-owned; source change migrated. The historical A1 strict build passed in run `49513911309`; no device/runtime validation. Do not duplicate the Panther patch. |
+| A2a — job parameter / IOMMU reference ownership | `src/rknpu_job.c`, `src/include/rknpu_job.h`; commits `b01aa16836f6` and `31dbee2d308a` add `iommu_domain_ref_held` and one-time release. Current `rknpu_job_alloc()` still borrows caller args for synchronous jobs (`need_copy` is true only for NONBLOCK), so synchronous argument privatization is not established by this evidence. | Panther A2/A2-A3 design reports describe caller-argument lifetime and domain-ref ownership risks. | Driver-owned; IOMMU-ref ownership code is already present. Synchronous-argument privatization remains unverified/not demonstrated; do not mark A2a fully complete or copy a design-only requirement as implemented. |
+| A2b — timeout/job lifecycle cleanup | Historical driver commit `3392a074be48` updates `rknpu_job_timeout_clean()` to detach active and queued multi-core job references before cleanup. | Panther A2 audit identifies further issues around single terminal ownership, task accounting, IRQ quiescence and abort/completion races. | Driver-owned; historical timeout-clean fix already exists in driver history. It does not by itself prove the later A2 lifecycle invariants are implemented. No duplicate migration is needed; remaining gap belongs to a separate driver fix, not the Panther platform repository. |
+| A3a — recovery/freeze primitives | Current driver source has `soft_reseting`, `reset_lock`, `domain_lock`, and `iommu_faulted`; the audited headers/source do not show the designed `dispatch_inflight`, explicit recovery-state enum, or saved IRQ-number registry. | Panther A2/A3 design explicitly describes READY/FREEZING/RESETTING/RESTORING_IOMMU/RECOVERY_REQUIRED, dispatch-inflight and IRQ gating. | Driver-owned design; implementation is not demonstrated in current source. Keep design/history in Panther; if implemented, code belongs in driver. Not a completed migration item. |
+| A3b — reset/IOMMU fail-closed | Existing driver branch commits `971237492a3a`, `dc8b002ff7eb`, `7d0b2f63b120`, `b01aa16836f6`, `31dbee2d308a` cover domain validation/fail-closed, fault state, reset/domain serialization and reference ownership. | Panther platform DTS/resource descriptions remain platform-owned; lifecycle audit reports are design/provenance. | Existing driver implementation; do not copy it again. Detailed A3b correctness review is deferred from this migration closeout. |
+
+### Current NB 6.1.194 validation status
+
+- NB #44 exact headers artifact is reused; the kernel/Armbian image is not rebuilt.
+- Run `49975382273` reached `modules_prepare` but failed because the target compile step used host GCC and rejected `-mlittle-endian`. No RKNPU source compile result was produced.
+- A workflow change was committed to pass the installed AArch64 compiler to `modules_prepare`; the first edit had a shell line-continuation typo and was corrected in commit `04f4c7da21d4f6997e1ad1bbbf85bb940463b9b2`. A new successful run is not yet recorded.
+- Treat the current migration branch as source-present / NB 6.1.194 validation pending. Do not alter driver source based on this toolchain-preparation failure.
+
+### Migration closeout rule
+
+Only legacy Panther driver-source copies that are fully represented and validated in the driver repository may later be retired. Keep Panther board DTS, platform clock/power/IOMMU descriptions, kernel-side patches, build integration and source/design reports as platform/history assets. Keep A3b review itself deferred until the migration inventory and NB build validation are closed.
