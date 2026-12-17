@@ -3,7 +3,7 @@
  * DT overlay for RK3566 NPU support (IOMMU enabled).
  *
  * Adds the RKNPU device node, power domain, OPP table, and IOMMU
- * node (disabled) to any RK3566 board whose base DTB includes
+ * node (enabled) to any RK3566 board whose base DTB includes
  * __symbols__.
  *
  * Compile:
