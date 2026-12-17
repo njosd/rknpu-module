@@ -67,6 +67,8 @@ int rknpu_submit_ioctl(struct rknpu_device *rknpu_dev,
 		       struct rknpu_submit *args);
 #endif
 
+int rknpu_job_reset_and_cancel(struct rknpu_device *rknpu_dev, int error);
+
 int rknpu_get_hw_version(struct rknpu_device *rknpu_dev, uint32_t *version);
 
 int rknpu_get_bw_priority(struct rknpu_device *rknpu_dev, uint32_t *priority,
