@@ -128,12 +128,20 @@ int rknpu_soft_reset(struct rknpu_device *rknpu_dev, bool require_idle)
 		if (!busy)
 			WRITE_ONCE(rknpu_dev->soft_reseting, true);
 	}
-	spin_unlock_irqrestore(&rknpu_dev->irq_lock, flags);
+ 	spin_unlock_irqrestore(&rknpu_dev->irq_lock, flags);
 
 	if (already_resetting)
 		return -EBUSY;
 	if (busy)
 		return -EBUSY;
+
+	/*
+	 * A dispatcher may have claimed a job immediately before the gate
+	 * closed. Wait for its hardware commit to finish before resetting.
+	 */
+	spin_lock_irqsave(&rknpu_dev->dispatch_lock, flags);
+	spin_unlock_irqrestore(&rknpu_dev->dispatch_lock, flags);
+
 	if (!mutex_trylock(&rknpu_dev->reset_lock)) {
 		if (require_idle) {
 			spin_lock_irqsave(&rknpu_dev->irq_lock, flags);
