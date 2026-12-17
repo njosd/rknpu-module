@@ -50,7 +50,7 @@ int rknpu_reset_get(struct rknpu_device *rknpu_dev)
 		rknpu_dev->srsts[i] = devm_reset_control_get_exclusive_by_index(
 			rknpu_dev->dev, i);
 		if (IS_ERR(rknpu_dev->srsts[i])) {
-			rknpu_dev->num_srsts = i;
+			rknpu_dev->num_srsts = 0;
 			return PTR_ERR(rknpu_dev->srsts[i]);
 		}
 	}
@@ -141,6 +141,12 @@ int rknpu_soft_reset(struct rknpu_device *rknpu_dev, bool require_idle)
 	 */
 	spin_lock_irqsave(&rknpu_dev->dispatch_lock, flags);
 	spin_unlock_irqrestore(&rknpu_dev->dispatch_lock, flags);
+
+	if (!rknpu_dev->srsts || rknpu_dev->num_srsts <= 0) {
+		LOG_DEV_ERROR(rknpu_dev->dev,
+			      "cannot soft reset without complete reset controls\n");
+		return -ENODEV;
+	}
 
 	if (!mutex_trylock(&rknpu_dev->reset_lock)) {
 		if (require_idle) {
