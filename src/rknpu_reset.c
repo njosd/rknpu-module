@@ -7,6 +7,7 @@
 #include <linux/delay.h>
 #include <linux/iommu.h>
 #include <linux/spinlock.h>
+#include <linux/interrupt.h>
 
 #include "rknpu_reset.h"
 
@@ -145,6 +146,12 @@ int rknpu_soft_reset(struct rknpu_device *rknpu_dev)
 
 	udelay(10);
 
+	/* Drain handlers after the hardware reset before touching job state. */
+	for (i = 0; i < rknpu_dev->config->num_irqs; ++i) {
+		if (rknpu_dev->irq_requested[i])
+			synchronize_irq(rknpu_dev->irqs[i]);
+	}
+
 	if (ret) {
 		LOG_DEV_ERROR(rknpu_dev->dev,
 			      "failed to soft reset for rknpu: %d\n", ret);
@@ -180,13 +187,24 @@ int rknpu_soft_reset(struct rknpu_device *rknpu_dev)
 	if (rknpu_dev->config->state_init != NULL)
 		rknpu_dev->config->state_init(rknpu_dev);
 
-	spin_lock_irqsave(&rknpu_dev->irq_lock, flags);
-	WRITE_ONCE(rknpu_dev->soft_reseting, false);
-	spin_unlock_irqrestore(&rknpu_dev->irq_lock, flags);
+	/* Keep dispatch frozen until the caller has detached stale jobs. */
 
 	mutex_unlock(&rknpu_dev->domain_lock);
 	mutex_unlock(&rknpu_dev->reset_lock);
 #endif
 
 	return 0;
+}
+
+/*
+ * Release the dispatch gate only after the caller has removed all job
+ * references invalidated by the reset.
+ */
+void rknpu_soft_reset_done(struct rknpu_device *rknpu_dev)
+{
+	unsigned long flags;
+
+	spin_lock_irqsave(&rknpu_dev->irq_lock, flags);
+	WRITE_ONCE(rknpu_dev->soft_reseting, false);
+	spin_unlock_irqrestore(&rknpu_dev->irq_lock, flags);
 }
