@@ -1609,8 +1609,11 @@ static int rknpu_probe(struct platform_device *pdev)
 			rknpu_dev->config->cache_sgt_init(rknpu_dev);
 	}
 
-	if (rknpu_dev->iommu_en)
-		rknpu_iommu_init_domain(rknpu_dev);
+	if (rknpu_dev->iommu_en) {
+		ret = rknpu_iommu_init_domain(rknpu_dev);
+		if (ret)
+			goto err_remove_wq;
+	}
 
 	rknpu_power_off(rknpu_dev);
 	atomic_set(&rknpu_dev->power_refcount, 0);
