@@ -8,11 +8,13 @@
 #define __LINUX_RKNPU_RESET_H
 
 #include <linux/reset.h>
+#include <linux/types.h>
 
 #include "rknpu_drv.h"
 
 int rknpu_reset_get(struct rknpu_device *rknpu_dev);
 
-int rknpu_soft_reset(struct rknpu_device *rknpu_dev);
+int rknpu_soft_reset(struct rknpu_device *rknpu_dev, bool require_idle);
+void rknpu_soft_reset_done(struct rknpu_device *rknpu_dev);
 
 #endif

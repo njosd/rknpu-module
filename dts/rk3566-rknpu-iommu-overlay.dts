@@ -1,0 +1,36 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+/*
+ * Panther X2 / RK3566 RKNPU IOMMU overlay.
+ *
+ * Apply after rk3566-rknpu-overlay.dts. The base overlay exports the
+ * "rknpu" symbol; this layer adds the RK3568 IOMMU v2 device and binds
+ * it to the NPU platform device.
+ */
+
+/dts-v1/;
+/plugin/;
+
+#include <dt-bindings/clock/rk3568-cru.h>
+#include <dt-bindings/interrupt-controller/arm-gic.h>
+#include <dt-bindings/interrupt-controller/irq.h>
+#include <dt-bindings/power/rk3568-power.h>
+
+/* Attach the NPU to its dedicated IOMMU. */
+&rknpu {
+	iommus = <&rknpu_mmu>;
+};
+
+/* Panther X2 NPU IOMMU: RK3568 IOMMU v2 driver binding. */
+&{/} {
+	rknpu_mmu: iommu@fde4b000 {
+		compatible = "rockchip,rk3568-iommu";
+		reg = <0x00 0xfde4b000 0x00 0x40>;
+		interrupts = <GIC_SPI 151 IRQ_TYPE_LEVEL_HIGH>;
+		interrupt-names = "rknpu_mmu";
+		clocks = <&cru ACLK_NPU>, <&cru HCLK_NPU>;
+		clock-names = "aclk", "iface";
+		power-domains = <&power RK3568_PD_NPU>;
+		#iommu-cells = <0>;
+		status = "okay";
+	};
+};

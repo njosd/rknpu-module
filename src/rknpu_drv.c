@@ -447,7 +447,7 @@ static int rknpu_action(struct rknpu_device *rknpu_dev,
 	case RKNPU_SET_VOLT:
 		break;
 	case RKNPU_ACT_RESET:
-		ret = rknpu_soft_reset(rknpu_dev);
+		ret = rknpu_job_reset_and_cancel(rknpu_dev, -ECANCELED);
 		break;
 	case RKNPU_GET_BW_PRIORITY:
 		ret = rknpu_get_bw_priority(rknpu_dev, &args->value, NULL,
@@ -796,6 +796,7 @@ static struct drm_driver rknpu_drm_driver = {
 	.fops = &rknpu_drm_driver_fops,
 	.name = DRIVER_NAME,
 	.desc = DRIVER_DESC,
+	.date = DRIVER_DATE,
 	.major = DRIVER_MAJOR,
 	.minor = DRIVER_MINOR,
 	.patchlevel = DRIVER_PATCHLEVEL,
@@ -840,8 +841,8 @@ static enum hrtimer_restart hrtimer_handler(struct hrtimer *timer)
 static void rknpu_init_timer(struct rknpu_device *rknpu_dev)
 {
 	rknpu_dev->kt = ktime_set(0, RKNPU_LOAD_INTERVAL);
-	hrtimer_setup(&rknpu_dev->timer, hrtimer_handler, CLOCK_MONOTONIC,
-		      HRTIMER_MODE_REL);
+	hrtimer_init(&rknpu_dev->timer, CLOCK_MONOTONIC, HRTIMER_MODE_REL);
+	rknpu_dev->timer.function = hrtimer_handler;
 	hrtimer_start(&rknpu_dev->timer, rknpu_dev->kt, HRTIMER_MODE_REL);
 }
 
@@ -1194,6 +1195,7 @@ static int rknpu_register_irq(struct platform_device *pdev,
 				return irq;
 			}
 
+			rknpu_dev->irqs[i] = irq;
 			ret = devm_request_irq(dev, irq,
 					       config->irqs[i].irq_hdl,
 					       IRQF_SHARED, dev_name(dev),
@@ -1203,6 +1205,7 @@ static int rknpu_register_irq(struct platform_device *pdev,
 					      config->irqs[i].name, ret);
 				return ret;
 			}
+			rknpu_dev->irq_requested[i] = true;
 		}
 	} else {
 		/* no irq names in dts */
@@ -1212,12 +1215,14 @@ static int rknpu_register_irq(struct platform_device *pdev,
 			return irq;
 		}
 
+		rknpu_dev->irqs[0] = irq;
 		ret = devm_request_irq(dev, irq, rknpu_core0_irq_handler,
 				       IRQF_SHARED, dev_name(dev), rknpu_dev);
 		if (ret < 0) {
 			LOG_DEV_ERROR(dev, "request irq failed: %d\n", ret);
 			return ret;
 		}
+		rknpu_dev->irq_requested[0] = true;
 	}
 #else
 	/* there are irq names in dts */
@@ -1232,6 +1237,7 @@ static int rknpu_register_irq(struct platform_device *pdev,
 			}
 		}
 
+		rknpu_dev->irqs[i] = irq;
 		ret = devm_request_irq(dev, irq, config->irqs[i].irq_hdl,
 				       IRQF_SHARED, dev_name(dev), rknpu_dev);
 		if (ret < 0) {
@@ -1239,6 +1245,7 @@ static int rknpu_register_irq(struct platform_device *pdev,
 				      config->irqs[i].name, ret);
 			return ret;
 		}
+		rknpu_dev->irq_requested[i] = true;
 	}
 #endif
 
@@ -1398,6 +1405,10 @@ static int rknpu_probe(struct platform_device *pdev)
 		rknpu_dev->iommu_group = iommu_group_get(dev);
 		if (!rknpu_dev->iommu_group)
 			return -EINVAL;
+
+		ret = rknpu_iommu_init_domain(rknpu_dev);
+		if (ret)
+			goto err_release_iommu;
 	} else {
 		/* Initialize reserved memory resources */
 		ret = of_reserved_mem_device_init(dev);
@@ -1452,6 +1463,7 @@ static int rknpu_probe(struct platform_device *pdev)
 
 	spin_lock_init(&rknpu_dev->lock);
 	spin_lock_init(&rknpu_dev->irq_lock);
+	spin_lock_init(&rknpu_dev->dispatch_lock);
 	mutex_init(&rknpu_dev->power_lock);
 	mutex_init(&rknpu_dev->reset_lock);
 	mutex_init(&rknpu_dev->domain_lock);
@@ -1601,8 +1613,7 @@ static int rknpu_probe(struct platform_device *pdev)
 			rknpu_dev->config->cache_sgt_init(rknpu_dev);
 	}
 
-	if (rknpu_dev->iommu_en)
-		rknpu_iommu_init_domain(rknpu_dev);
+
 
 	rknpu_power_off(rknpu_dev);
 	atomic_set(&rknpu_dev->power_refcount, 0);
@@ -1654,7 +1665,7 @@ err_release_iommu:
 	return ret;
 }
 
-static void rknpu_remove(struct platform_device *pdev)
+static int rknpu_remove(struct platform_device *pdev)
 {
 	struct rknpu_device *rknpu_dev = platform_get_drvdata(pdev);
 	int i = 0;
@@ -1714,6 +1725,7 @@ static void rknpu_remove(struct platform_device *pdev)
 	}
 
 	pm_runtime_disable(&pdev->dev);
+	return 0;
 }
 
 #ifndef FPGA_PLATFORM
@@ -1795,5 +1807,5 @@ MODULE_LICENSE("GPL v2");
 MODULE_VERSION(RKNPU_GET_DRV_VERSION_STRING(DRIVER_MAJOR, DRIVER_MINOR,
 					    DRIVER_PATCHLEVEL));
 #if KERNEL_VERSION(5, 16, 0) < LINUX_VERSION_CODE
-MODULE_IMPORT_NS("DMA_BUF");
+MODULE_IMPORT_NS(DMA_BUF);
 #endif

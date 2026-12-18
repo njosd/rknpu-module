@@ -8,8 +8,10 @@
 #define __LINUX_RKNPU_JOB_H_
 
 #include <linux/spinlock.h>
+#include <linux/completion.h>
 #include <linux/dma-fence.h>
 #include <linux/irq.h>
+#include <linux/atomic.h>
 
 #include <drm/drm_device.h>
 
@@ -20,6 +22,7 @@
 #define RKNPU_JOB_DONE (1 << 0)
 #define RKNPU_JOB_ASYNC (1 << 1)
 #define RKNPU_JOB_DETACHED (1 << 2)
+#define RKNPU_JOB_RESET_DONE (1 << 3)
 
 #define RKNPU_CORE_AUTO_MASK 0x00
 #define RKNPU_CORE0_MASK 0x01
@@ -30,6 +33,7 @@ struct rknpu_job {
 	struct rknpu_device *rknpu_dev;
 	struct list_head head[RKNPU_MAX_CORES];
 	struct work_struct cleanup_work;
+	struct completion submit_done;
 	bool irq_entry[RKNPU_MAX_CORES];
 	unsigned int flags;
 	int ret;
@@ -49,6 +53,7 @@ struct rknpu_job {
 	ktime_t hw_elapse_time;
 	atomic_t submit_count[RKNPU_MAX_CORES];
 	int iommu_domain_id;
+	atomic_t iommu_domain_ref_held;
 };
 
 irqreturn_t rknpu_core0_irq_handler(int irq, void *data);
@@ -63,6 +68,8 @@ int rknpu_submit_ioctl(struct drm_device *dev, void *data,
 int rknpu_submit_ioctl(struct rknpu_device *rknpu_dev,
 		       struct rknpu_submit *args);
 #endif
+
+int rknpu_job_reset_and_cancel(struct rknpu_device *rknpu_dev, int error);
 
 int rknpu_get_hw_version(struct rknpu_device *rknpu_dev, uint32_t *version);
 

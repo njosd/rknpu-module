@@ -123,10 +123,13 @@ struct rknpu_device {
 	atomic_t sequence;
 	spinlock_t lock;
 	spinlock_t irq_lock;
+	spinlock_t dispatch_lock;
 	struct mutex power_lock;
 	struct mutex reset_lock;
 	struct mutex domain_lock;
 	struct rknpu_subcore_data subcore_datas[RKNPU_MAX_CORES];
+	int irqs[RKNPU_MAX_CORES];
+	bool irq_requested[RKNPU_MAX_CORES];
 	const struct rknpu_config *config;
 	void __iomem *bw_priority_base;
 	struct rknpu_fence_context *fence_ctx;
@@ -149,6 +152,7 @@ struct rknpu_device {
 	int bypass_irq_handler;
 	int bypass_soft_reset;
 	bool soft_reseting;
+	bool iommu_faulted;
 	struct device *genpd_dev_npu0;
 	struct device *genpd_dev_npu1;
 	struct device *genpd_dev_npu2;

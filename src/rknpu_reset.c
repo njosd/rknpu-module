@@ -6,6 +6,8 @@
 
 #include <linux/delay.h>
 #include <linux/iommu.h>
+#include <linux/spinlock.h>
+#include <linux/interrupt.h>
 
 #include "rknpu_reset.h"
 
@@ -48,7 +50,7 @@ int rknpu_reset_get(struct rknpu_device *rknpu_dev)
 		rknpu_dev->srsts[i] = devm_reset_control_get_exclusive_by_index(
 			rknpu_dev->dev, i);
 		if (IS_ERR(rknpu_dev->srsts[i])) {
-			rknpu_dev->num_srsts = i;
+			rknpu_dev->num_srsts = 0;
 			return PTR_ERR(rknpu_dev->srsts[i]);
 		}
 	}
@@ -95,64 +97,165 @@ static int rknpu_reset_deassert(struct reset_control *rst)
 }
 #endif
 
-int rknpu_soft_reset(struct rknpu_device *rknpu_dev)
+int rknpu_soft_reset(struct rknpu_device *rknpu_dev, bool require_idle)
 {
 #ifndef FPGA_PLATFORM
 	struct iommu_domain *domain = NULL;
-	struct rknpu_subcore_data *subcore_data = NULL;
+	unsigned long flags;
+	bool already_resetting;
+	bool busy = false;
 	int ret = 0, i = 0;
+
+	/*
+	 * Freeze dispatch before attempting reset ownership. Even lock
+	 * contention or an explicit reset bypass must not reopen scheduling
+	 * while the caller is handling a timed-out job.
+	 */
+	spin_lock_irqsave(&rknpu_dev->irq_lock, flags);
+	already_resetting = rknpu_dev->soft_reseting;
+	if (!already_resetting) {
+		if (require_idle) {
+			for (i = 0; i < rknpu_dev->config->num_irqs; ++i) {
+				struct rknpu_subcore_data *sd =
+					&rknpu_dev->subcore_datas[i];
+
+				if (sd->job || !list_empty(&sd->todo_list)) {
+					busy = true;
+					break;
+				}
+			}
+		}
+		if (!busy)
+			WRITE_ONCE(rknpu_dev->soft_reseting, true);
+	}
+	spin_unlock_irqrestore(&rknpu_dev->irq_lock, flags);
+
+	if (already_resetting)
+		return -EBUSY;
+	if (busy)
+		return -EBUSY;
+
+	/*
+	 * A dispatcher may have claimed a job immediately before the gate
+	 * closed. Wait for its hardware commit to finish before resetting.
+	 */
+	spin_lock_irqsave(&rknpu_dev->dispatch_lock, flags);
+	spin_unlock_irqrestore(&rknpu_dev->dispatch_lock, flags);
+
+	if (!rknpu_dev->srsts || rknpu_dev->num_srsts <= 0) {
+		LOG_DEV_ERROR(rknpu_dev->dev,
+			      "cannot soft reset without complete reset controls\n");
+		if (require_idle) {
+			spin_lock_irqsave(&rknpu_dev->irq_lock, flags);
+			WRITE_ONCE(rknpu_dev->soft_reseting, false);
+			spin_unlock_irqrestore(&rknpu_dev->irq_lock, flags);
+		}
+		return -ENODEV;
+	}
+
+	if (!mutex_trylock(&rknpu_dev->reset_lock)) {
+		if (require_idle) {
+			spin_lock_irqsave(&rknpu_dev->irq_lock, flags);
+			WRITE_ONCE(rknpu_dev->soft_reseting, false);
+			spin_unlock_irqrestore(&rknpu_dev->irq_lock, flags);
+		}
+		return -EBUSY;
+	}
 
 	if (rknpu_dev->bypass_soft_reset) {
 		LOG_WARN("bypass soft reset\n");
-		return 0;
+		if (require_idle) {
+			spin_lock_irqsave(&rknpu_dev->irq_lock, flags);
+			WRITE_ONCE(rknpu_dev->soft_reseting, false);
+			spin_unlock_irqrestore(&rknpu_dev->irq_lock, flags);
+		}
+		mutex_unlock(&rknpu_dev->reset_lock);
+		return -EOPNOTSUPP;
 	}
 
-	if (!mutex_trylock(&rknpu_dev->reset_lock))
-		return 0;
-
-	rknpu_dev->soft_reseting = true;
+	mutex_lock(&rknpu_dev->domain_lock);
 
 	msleep(100);
 
-	for (i = 0; i < rknpu_dev->config->num_irqs; ++i) {
-		subcore_data = &rknpu_dev->subcore_datas[i];
-		wake_up(&subcore_data->job_done_wq);
-	}
-
 	LOG_INFO("soft reset, num: %d\n", rknpu_dev->num_srsts);
 
-	for (i = 0; i < rknpu_dev->num_srsts; ++i)
-		ret |= rknpu_reset_assert(rknpu_dev->srsts[i]);
+	for (i = 0; i < rknpu_dev->num_srsts; ++i) {
+		int err = rknpu_reset_assert(rknpu_dev->srsts[i]);
+
+		if (!ret && err)
+			ret = err;
+	}
 
 	udelay(10);
 
-	for (i = 0; i < rknpu_dev->num_srsts; ++i)
-		ret |= rknpu_reset_deassert(rknpu_dev->srsts[i]);
+	for (i = 0; i < rknpu_dev->num_srsts; ++i) {
+		int err = rknpu_reset_deassert(rknpu_dev->srsts[i]);
+
+		if (!ret && err)
+			ret = err;
+	}
 
 	udelay(10);
+
+	/* Drain handlers after the hardware reset before touching job state. */
+	for (i = 0; i < rknpu_dev->config->num_irqs; ++i) {
+		if (rknpu_dev->irq_requested[i])
+			synchronize_irq(rknpu_dev->irqs[i]);
+	}
 
 	if (ret) {
 		LOG_DEV_ERROR(rknpu_dev->dev,
 			      "failed to soft reset for rknpu: %d\n", ret);
+		mutex_unlock(&rknpu_dev->domain_lock);
 		mutex_unlock(&rknpu_dev->reset_lock);
 		return ret;
 	}
 
-	if (rknpu_dev->iommu_en)
+	if (rknpu_dev->iommu_en) {
 		domain = iommu_get_domain_for_dev(rknpu_dev->dev);
+		if (!domain) {
+			LOG_DEV_ERROR(rknpu_dev->dev,
+				      "failed to get iommu domain during reset\n");
+			WRITE_ONCE(rknpu_dev->iommu_faulted, true);
+			mutex_unlock(&rknpu_dev->domain_lock);
+			mutex_unlock(&rknpu_dev->reset_lock);
+			return -ENODEV;
+		}
 
-	if (domain) {
 		iommu_detach_device(domain, rknpu_dev->dev);
-		iommu_attach_device(domain, rknpu_dev->dev);
+		ret = iommu_attach_device(domain, rknpu_dev->dev);
+		if (ret) {
+			LOG_DEV_ERROR(rknpu_dev->dev,
+				      "failed to reattach iommu domain during reset: %d\n",
+				      ret);
+			WRITE_ONCE(rknpu_dev->iommu_faulted, true);
+			mutex_unlock(&rknpu_dev->domain_lock);
+			mutex_unlock(&rknpu_dev->reset_lock);
+			return ret;
+		}
 	}
-
-	rknpu_dev->soft_reseting = false;
 
 	if (rknpu_dev->config->state_init != NULL)
 		rknpu_dev->config->state_init(rknpu_dev);
 
+	/* Keep dispatch frozen until the caller has detached stale jobs. */
+
+	mutex_unlock(&rknpu_dev->domain_lock);
 	mutex_unlock(&rknpu_dev->reset_lock);
 #endif
 
 	return 0;
+}
+
+/*
+ * Release the dispatch gate only after the caller has removed all job
+ * references invalidated by the reset.
+ */
+void rknpu_soft_reset_done(struct rknpu_device *rknpu_dev)
+{
+	unsigned long flags;
+
+	spin_lock_irqsave(&rknpu_dev->irq_lock, flags);
+	WRITE_ONCE(rknpu_dev->soft_reseting, false);
+	spin_unlock_irqrestore(&rknpu_dev->irq_lock, flags);
 }

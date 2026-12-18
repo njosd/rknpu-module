@@ -74,11 +74,19 @@ struct iommu_group {
 
 int rknpu_iommu_init_domain(struct rknpu_device *rknpu_dev)
 {
+	struct iommu_domain *domain;
+
 	// init domain 0
 	if (!rknpu_dev->iommu_domains[0]) {
+		domain = iommu_get_domain_for_dev(rknpu_dev->dev);
+		if (!domain) {
+			LOG_DEV_ERROR(rknpu_dev->dev,
+				      "failed to get default iommu domain\n");
+			return -ENODEV;
+		}
+
 		rknpu_dev->iommu_domain_id = 0;
-		rknpu_dev->iommu_domains[rknpu_dev->iommu_domain_id] =
-			iommu_get_domain_for_dev(rknpu_dev->dev);
+		rknpu_dev->iommu_domains[rknpu_dev->iommu_domain_id] = domain;
 		rknpu_dev->iommu_domain_num = 1;
 	}
 	return 0;
@@ -108,12 +116,19 @@ int rknpu_iommu_switch_domain(struct rknpu_device *rknpu_dev, int domain_id)
 		return -EFAULT;
 
 	src_domain_id = rknpu_dev->iommu_domain_id;
-	if (domain_id == src_domain_id) {
-		return 0;
+	if (src_domain_id < 0 ||
+	    src_domain_id >= RKNPU_MAX_IOMMU_DOMAIN_NUM) {
+		LOG_DEV_ERROR(rknpu_dev->dev,
+			      "invalid current iommu domain id: %d\n",
+			      src_domain_id);
+		return -EIO;
 	}
+	if (domain_id == src_domain_id)
+		return 0;
 
 	src_domain = iommu_get_domain_for_dev(rknpu_dev->dev);
-	if (src_domain != rknpu_dev->iommu_domains[src_domain_id]) {
+	if (!src_domain ||
+	    src_domain != rknpu_dev->iommu_domains[src_domain_id]) {
 		LOG_DEV_ERROR(
 			rknpu_dev->dev,
 			"mismatch domain get from iommu_get_domain_for_dev\n");
@@ -134,6 +149,7 @@ int rknpu_iommu_switch_domain(struct rknpu_device *rknpu_dev, int domain_id)
 					rknpu_dev->dev,
 					"failed to reattach src iommu domain, id: %d\n",
 					src_domain_id);
+				WRITE_ONCE(rknpu_dev->iommu_faulted, true);
 			}
 			return ret;
 		}
@@ -155,6 +171,13 @@ int rknpu_iommu_switch_domain(struct rknpu_device *rknpu_dev, int domain_id)
 				rknpu_dev->dev,
 				"failed to attach iommu domain, id: %d, ret: %d\n",
 				domain_id, ret);
+			if (iommu_attach_device(src_domain, rknpu_dev->dev)) {
+				LOG_DEV_ERROR(
+					rknpu_dev->dev,
+					"failed to reattach src iommu domain, id: %d\n",
+					src_domain_id);
+				WRITE_ONCE(rknpu_dev->iommu_faulted, true);
+			}
 			iommu_domain_free(dst_domain);
 			return ret;
 		}
@@ -189,7 +212,37 @@ int rknpu_iommu_domain_get_and_switch(struct rknpu_device *rknpu_dev,
 	int ret = -EINVAL;
 
 	while (true) {
+		struct iommu_domain *cur_domain = NULL;
+		int cur_domain_id;
+
 		mutex_lock(&rknpu_dev->domain_lock);
+
+		if (READ_ONCE(rknpu_dev->iommu_faulted)) {
+			mutex_unlock(&rknpu_dev->domain_lock);
+			return -EIO;
+		}
+		if (READ_ONCE(rknpu_dev->soft_reseting)) {
+			mutex_unlock(&rknpu_dev->domain_lock);
+			return -EBUSY;
+		}
+
+		if (rknpu_dev->iommu_en) {
+			cur_domain_id = rknpu_dev->iommu_domain_id;
+			if (cur_domain_id < 0 ||
+			    cur_domain_id >= RKNPU_MAX_IOMMU_DOMAIN_NUM) {
+				WRITE_ONCE(rknpu_dev->iommu_faulted, true);
+				mutex_unlock(&rknpu_dev->domain_lock);
+				return -EIO;
+			}
+
+			cur_domain = iommu_get_domain_for_dev(rknpu_dev->dev);
+			if (!cur_domain ||
+			    cur_domain != rknpu_dev->iommu_domains[cur_domain_id]) {
+				WRITE_ONCE(rknpu_dev->iommu_faulted, true);
+				mutex_unlock(&rknpu_dev->domain_lock);
+				return -EIO;
+			}
+		}
 
 		if (domain_id == rknpu_dev->iommu_domain_id) {
 			atomic_inc(&rknpu_dev->iommu_domain_refcount);

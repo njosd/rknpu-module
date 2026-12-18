@@ -1,29 +1,26 @@
-# RKNPU Out-of-tree Kernel Module Makefile
+# RKNPU out-of-tree kernel module and layered Panther X2 DT overlays.
 #
-# Supports two build modes:
-#   1. Cross-compilation (local x86_64 host → arm64 target):
-#        make KDIR=./kernel-headers
-#   2. Native build on device / DKMS:
-#        make  (KDIR defaults to /lib/modules/$(uname -r)/build)
+# The three DT overlays are built independently, then consumed in this order:
+#   1. rk3566-rknpu-overlay.dtbo          (Base Resource)
+#   2. rk3566-rknpu-iommu-overlay.dtbo    (IOMMU)
+#   3. rk3566-rknpu-opp-overlay.dtbo     (OPP/Devfreq)
 #
-# Module build definitions are in the Kbuild file (read by the
-# kernel build system directly).
+# Supports cross-compilation and native builds.
 
 KDIR ?= /lib/modules/$(shell uname -r)/build
 ARCH ?= arm64
 
-# Auto-detect: only cross-compile when the host is not arm64
 ifeq ($(shell uname -m),aarch64)
   CROSS_COMPILE ?=
 else
   CROSS_COMPILE ?= aarch64-linux-gnu-
 endif
 
-# DT overlay
-DTS_DIR     := $(CURDIR)/dts
-OVERLAY_SRC := $(DTS_DIR)/rk3566-rknpu-overlay.dts
-OVERLAY_PP  := $(OVERLAY_SRC).preprocessed
-OVERLAY_OUT := $(DTS_DIR)/rk3566-rknpu.dtbo
+DTS_DIR := $(CURDIR)/dts
+OVERLAY_NAMES := rk3566-rknpu-overlay rk3566-rknpu-iommu-overlay rk3566-rknpu-opp-overlay
+OVERLAY_SRCS := $(addprefix $(DTS_DIR)/,$(addsuffix .dts,$(OVERLAY_NAMES)))
+OVERLAY_DTBOS := $(addprefix $(DTS_DIR)/,$(addsuffix .dtbo,$(OVERLAY_NAMES)))
+OVERLAY_PP := $(addsuffix .preprocessed,$(OVERLAY_SRCS))
 
 .PHONY: all clean install dtbo install-dtbo
 
@@ -32,17 +29,20 @@ all:
 
 clean:
 	$(MAKE) ARCH=$(ARCH) CROSS_COMPILE=$(CROSS_COMPILE) -C $(KDIR) M=$(CURDIR) clean
-	rm -f $(OVERLAY_PP) $(OVERLAY_OUT)
+	rm -f $(OVERLAY_PP) $(OVERLAY_DTBOS)
 
 install:
 	$(MAKE) ARCH=$(ARCH) CROSS_COMPILE=$(CROSS_COMPILE) -C $(KDIR) M=$(CURDIR) modules_install
 
-dtbo: $(OVERLAY_OUT)
+dtbo: $(OVERLAY_DTBOS)
 
-$(OVERLAY_OUT): $(OVERLAY_SRC)
-	cpp -nostdinc -I $(KDIR)/include -undef -x assembler-with-cpp $< $(OVERLAY_PP)
-	dtc -@ -I dts -O dtb -o $@ $(OVERLAY_PP)
-	rm -f $(OVERLAY_PP)
+$(DTS_DIR)/%.dtbo: $(DTS_DIR)/%.dts
+	cpp -nostdinc -I $(KDIR)/include -undef -x assembler-with-cpp $< -o $@.preprocessed
+	dtc -@ -I dts -O dtb -o $@ $@.preprocessed
+	rm -f $@.preprocessed
 
-install-dtbo: $(OVERLAY_OUT)
-	install -D -m 644 $(OVERLAY_OUT) /boot/overlay-user/rk3566-rknpu.dtbo
+# Optional manual installation only; this target does not edit boot configuration.
+install-dtbo: $(OVERLAY_DTBOS)
+	install -D -m 644 $(DTS_DIR)/rk3566-rknpu-overlay.dtbo /boot/overlay-user/00-rk3566-rknpu-base.dtbo
+	install -D -m 644 $(DTS_DIR)/rk3566-rknpu-iommu-overlay.dtbo /boot/overlay-user/10-rk3566-rknpu-iommu.dtbo
+	install -D -m 644 $(DTS_DIR)/rk3566-rknpu-opp-overlay.dtbo /boot/overlay-user/20-rk3566-rknpu-opp.dtbo

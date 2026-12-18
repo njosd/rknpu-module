@@ -1,0 +1,64 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+/*
+ * Panther X2 / RK3566 RKNPU OPP and Devfreq overlay.
+ *
+ * Apply after rk3566-rknpu-overlay.dts. This layer attaches the OPP v2
+ * table to the NPU and retains the established 600 MHz initial local
+ * clock assignment.
+ *
+ * Voltage values are candidate settings, not electrically validated
+ * Panther X2 operating limits. The 1000 MHz point remains disabled.
+ */
+
+/dts-v1/;
+/plugin/;
+
+#include <dt-bindings/clock/rk3568-cru.h>
+
+/* OPP v2 table: 200/297/400/600/700/800/900 MHz enabled. */
+&{/} {
+	npu_opp_table: npu-opp-table {
+		compatible = "operating-points-v2";
+
+		opp-200000000 {
+			opp-hz = /bits/ 64 <200000000>;
+			opp-microvolt = <850000 850000 1000000>;
+		};
+		opp-297000000 {
+			opp-hz = /bits/ 64 <297000000>;
+			opp-microvolt = <850000 850000 1000000>;
+		};
+		opp-400000000 {
+			opp-hz = /bits/ 64 <400000000>;
+			opp-microvolt = <850000 850000 1000000>;
+		};
+		opp-600000000 {
+			opp-hz = /bits/ 64 <600000000>;
+			opp-microvolt = <850000 850000 1000000>;
+		};
+		opp-700000000 {
+			opp-hz = /bits/ 64 <700000000>;
+			opp-microvolt = <875000 875000 1000000>;
+		};
+		opp-800000000 {
+			opp-hz = /bits/ 64 <800000000>;
+			opp-microvolt = <925000 925000 1000000>;
+		};
+		opp-900000000 {
+			opp-hz = /bits/ 64 <900000000>;
+			opp-microvolt = <975000 975000 1000000>;
+		};
+		opp-1000000000 {
+			opp-hz = /bits/ 64 <1000000000>;
+			opp-microvolt = <1000000 1000000 1000000>;
+			status = "disabled";
+		};
+	};
+};
+
+/* Bind OPP v2 to the SCMI-controlled NPU clock path. */
+&rknpu {
+	assigned-clocks = <&cru CLK_NPU>;
+	assigned-clock-rates = <600000000>;
+	operating-points-v2 = <&npu_opp_table>;
+};
