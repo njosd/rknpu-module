@@ -1405,6 +1405,10 @@ static int rknpu_probe(struct platform_device *pdev)
 		rknpu_dev->iommu_group = iommu_group_get(dev);
 		if (!rknpu_dev->iommu_group)
 			return -EINVAL;
+
+		ret = rknpu_iommu_init_domain(rknpu_dev);
+		if (ret)
+			goto err_release_iommu;
 	} else {
 		/* Initialize reserved memory resources */
 		ret = of_reserved_mem_device_init(dev);
@@ -1609,11 +1613,7 @@ static int rknpu_probe(struct platform_device *pdev)
 			rknpu_dev->config->cache_sgt_init(rknpu_dev);
 	}
 
-	if (rknpu_dev->iommu_en) {
-		ret = rknpu_iommu_init_domain(rknpu_dev);
-		if (ret)
-			goto err_remove_wq;
-	}
+
 
 	rknpu_power_off(rknpu_dev);
 	atomic_set(&rknpu_dev->power_refcount, 0);
