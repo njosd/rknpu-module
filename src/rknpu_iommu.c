@@ -74,11 +74,19 @@ struct iommu_group {
 
 int rknpu_iommu_init_domain(struct rknpu_device *rknpu_dev)
 {
+	struct iommu_domain *domain;
+
 	// init domain 0
 	if (!rknpu_dev->iommu_domains[0]) {
+		domain = iommu_get_domain_for_dev(rknpu_dev->dev);
+		if (!domain) {
+			LOG_DEV_ERROR(rknpu_dev->dev,
+				      "failed to get default iommu domain\n");
+			return -ENODEV;
+		}
+
 		rknpu_dev->iommu_domain_id = 0;
-		rknpu_dev->iommu_domains[rknpu_dev->iommu_domain_id] =
-			iommu_get_domain_for_dev(rknpu_dev->dev);
+		rknpu_dev->iommu_domains[rknpu_dev->iommu_domain_id] = domain;
 		rknpu_dev->iommu_domain_num = 1;
 	}
 	return 0;
