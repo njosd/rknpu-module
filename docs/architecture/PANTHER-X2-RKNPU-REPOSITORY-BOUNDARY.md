@@ -60,8 +60,8 @@ Current repository status: `tools/rknn-runtime/install-rknn-runtime.sh` implemen
 Remaining Runtime work:
 1. After the device owner explicitly authorizes it, run the installer directly on the target device; this is not part of CI or the image build.
 2. Capture and independently verify the resulting local SHA256 and ELF metadata; do not invent a SHA256 from the Git blob SHA1.
-3. Add a C API symbol/load smoke test that uses the locally installed Runtime without downloading or uploading it in CI.
-4. Validate the exact driver/Runtime pair on Panther X2, then run a user-authorized model inference test.
+3. Execute the implemented model-backed C API initialization/query/destroy smoke test on Panther X2 with the locally installed Runtime and a user-authorized model.
+4. Validate the exact driver/Runtime pair on Panther X2, then run a separate user-authorized model inference test.
 5. Keep restricted binaries out of public repository history, public CI artifacts, NPU DEBs, and public images unless redistribution is explicitly permitted.
 
 ## 5. License status
