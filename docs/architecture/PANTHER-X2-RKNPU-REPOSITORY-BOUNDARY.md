@@ -55,7 +55,7 @@ The kernel driver does not include the RKNN userspace Runtime.
 - Toolkit2 and Lite2 are separate SDK layers and are not substitutes for the device C/C++ Runtime.
 - A valid NPU stack acceptance requires both a compatible loaded kernel driver and a matching ARM64 Runtime, plus a C API smoke test.
 
-Current repository status: `tools/rknn-runtime/install-rknn-runtime.sh` implements a user-consented, pinned-source acquisition and local install/uninstall/status workflow. It has not been executed, and no Runtime binary is present in this repository or public CI Artifacts. The C API smoke test and exact driver/Runtime compatibility validation remain unimplemented. Do not claim that the current driver package provides the complete userspace NPU stack.
+Current repository status: `tools/rknn-runtime/install-rknn-runtime.sh` implements a user-consented, pinned-source acquisition and local install/uninstall/status workflow. It has not been executed, and no Runtime binary is present in this repository or public CI Artifacts. The model-backed C API initialization/query/destroy smoke-test tool is implemented but has not been executed; exact driver/Runtime compatibility validation remains unverified. Do not claim that the current driver package provides the complete userspace NPU stack.
 
 Remaining Runtime work:
 1. After the device owner explicitly authorizes it, run the installer directly on the target device; this is not part of CI or the image build.
@@ -94,7 +94,7 @@ A module build against 6.1.194 or an OrangePi 3B edge kernel is not evidence of 
 | `docs/development/` | Driver engineering history | Preserve; mark superseded notes clearly |
 | `PLAN.md` | Historical broad porting plan | Preserve, but do not treat as current NC execution authority |
 | `.github/workflows/build.yml` | Generic OrangePi 3B/DietPi module smoke build | Keep distinct from Panther X2 NC validation |
-| RKNN Runtime support | User-consented installer implemented; not executed; C API smoke/compatibility pending | Keep binary local; implement smoke test and device validation |
+| RKNN Runtime support | User-consented installer and model-backed C API smoke-test tool implemented; neither executed | Keep binary local; run with user-authorized model and validate device compatibility |
 
 ## 8. Migration safety
 
