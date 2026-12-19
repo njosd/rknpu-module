@@ -38,6 +38,10 @@ jobs:
           grep -Fq '[[ -t 0 ]]' tools/rknn-runtime/install-rknn-runtime.sh
           grep -Fq 'verify_git_blob "$TMP_DIR/LICENSE"' tools/rknn-runtime/install-rknn-runtime.sh
           ! grep -Fq 'RKNN_SDK_LICENSE_ACCEPTED' tools/rknn-runtime/install-rknn-runtime.sh
+          license_gate_line="$(grep -n 'show_license_and_accept "$TMP_DIR/LICENSE"' tools/rknn-runtime/install-rknn-runtime.sh | cut -d: -f1)"
+          runtime_download_line="$(grep -n 'fetch_file "$RUNTIME_URL"' tools/rknn-runtime/install-rknn-runtime.sh | cut -d: -f1)"
+          [[ -n "$license_gate_line" && -n "$runtime_download_line" && "$license_gate_line" -lt "$runtime_download_line" ]]
+          ! grep -Fq 'rknn_server' tools/rknn-runtime/install-rknn-runtime.sh
           grep -Fq 'verify_git_blob "$TMP_DIR/librknnrt.so"' tools/rknn-runtime/install-rknn-runtime.sh
           grep -Fq 'verify_git_blob "$TMP_DIR/rknn_api.h"' tools/rknn-runtime/install-rknn-runtime.sh
 
