@@ -1,6 +1,6 @@
 # RKNN Runtime license and device-side installation boundary
 
-Status: LICENSE REVIEW COMPLETE; installer and device validation NOT IMPLEMENTED (2026-12-19).
+Status: LICENSE REVIEW COMPLETE; user-consented installer IMPLEMENTED but NOT EXECUTED; device validation NOT RUN (2026-12-19).
 
 ## 1. Runtime is distinct from the kernel driver
 
@@ -57,9 +57,9 @@ For local RK3566 C/C++ inference:
 
 The project must keep the runtime separate from the kernel module package. Driver installation alone does not provide the RKNN C API.
 
-## 5. Planned user-consented installer contract
+## 5. User-consented installer contract
 
-A future tool under this repository may:
+Implemented in `tools/rknn-runtime/install-rknn-runtime.sh`. It is deliberately opt-in and has not been executed. Its contract is:
 1. Fetch and display the exact upstream `LICENSE` text for tag `v2.5.0`.
 2. Require an explicit interactive confirmation from the user before downloading any Runtime binary or SDK header.
 3. Download only from the pinned official tag URL.
@@ -69,12 +69,12 @@ A future tool under this repository may:
 7. Provide status and uninstall operations that remove only the exact file installed by this tool.
 8. Never upload the proprietary Runtime binary to GitHub Actions artifacts or include it in the NPU DEB.
 
-The tool must be opt-in and must never run from the ordinary NC image build or package postinst.
+The tool must be run manually by the device owner and must never run from the ordinary NC image build or package postinst. Its static shell/identity/consent checks are part of the NPU repository CI; CI does not download the Runtime binary.
 
 ## 6. Validation still required
 
 - Confirm Runtime 2.5.0 compatibility with the NC driver pin `30c0facabe8a7bd44dfa821bdc9b034c53b8483a`; current compatibility is UNVERIFIED.
-- After the user accepts the license and obtains the Runtime, capture a verified SHA-256 and inspect ELF metadata.
+- After the user personally accepts the license and runs the installer, capture the resulting local SHA-256 and inspect ELF metadata; a repository-wide fixed SHA-256 pin remains pending that authorized retrieval.
 - Build and run a minimal C API smoke test on Panther X2 with the same driver/runtime pair.
 - Run an actual model inference test using a user-authorized RKNN model; no model binary/hash is pinned yet.
 
