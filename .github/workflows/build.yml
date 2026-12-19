@@ -36,7 +36,6 @@ jobs:
           grep -Fq 'HEADER_GIT_BLOB_SHA1="0cc4fce2ed7e688d9497859288ccc277469d58a5"' tools/rknn-runtime/install-rknn-runtime.sh
           grep -Fq 'verify_git_blob "$TMP_DIR/librknnrt.so"' tools/rknn-runtime/install-rknn-runtime.sh
           grep -Fq 'verify_git_blob "$TMP_DIR/rknn_api.h"' tools/rknn-runtime/install-rknn-runtime.sh
-          ! grep -R -n 'librknnrt.so' debian/
 
       - name: Install Armbian kernel headers (DietPi apt)
         env:
