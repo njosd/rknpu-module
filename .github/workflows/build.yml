@@ -30,6 +30,12 @@ jobs:
         run: |
           set -euo pipefail
           bash -n tools/rknn-runtime/install-rknn-runtime.sh
+          bash -n tools/rknn-runtime/smoke-test-rknn-runtime.sh
+          grep -Fq 'rknn_init(&context' tools/rknn-runtime/rknn-runtime-smoke.c
+          grep -Fq 'RKNN_QUERY_SDK_VERSION' tools/rknn-runtime/rknn-runtime-smoke.c
+          grep -Fq 'rknn_destroy(context)' tools/rknn-runtime/rknn-runtime-smoke.c
+          grep -Fq 'sha256sum "$runtime_path"' tools/rknn-runtime/smoke-test-rknn-runtime.sh
+          grep -Fq 'sha256sum "$header_path"' tools/rknn-runtime/smoke-test-rknn-runtime.sh
           grep -Fq 'RKNN SDK LICENSE v2.5.0' tools/rknn-runtime/install-rknn-runtime.sh
           grep -Fq 'ACCEPT RKNN SDK LICENSE v2.5.0' tools/rknn-runtime/install-rknn-runtime.sh
           grep -Fq 'RUNTIME_GIT_BLOB_SHA1="1893dd0025a39b4c466f1bdfe99d5ab88e33a5ce"' tools/rknn-runtime/install-rknn-runtime.sh
