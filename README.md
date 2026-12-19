@@ -30,3 +30,8 @@ make KDIR=/path/to/kernel/build
 ```
 
 For Panther X2 NC acceptance, use the pinned system workflow and same-build Kernel headers / `Module.symvers`; do not treat a different board or kernel build as equivalent.
+
+
+## RKNN Runtime
+
+The RKNN Runtime is a separate device-side C/C++ component; it is not the kernel driver and is not included in the NPU kernel module package. The v2.5.0 upstream license does not clearly authorize redistribution of the original unmodified Runtime binary, so this repository does not vendor or package it. See [the Runtime license and installation boundary](docs/runtime/RKNN-RUNTIME-LICENSE-AND-INSTALL.md) before any user-consented direct download or device installation.
