@@ -23,7 +23,7 @@ The NPU repository owns the driver implementation, kernel API compatibility, mod
 - Driver kernel API adaptation: DRM GEM, DMA, IOMMU, IRQ, job, reset, runtime PM, devfreq/OPP, and module lifecycle.
 - Driver-only build checks, module metadata checks, compatibility matrix, and release provenance.
 - Generic overlay compilation / merge / structural validation tooling. The Makefile refactor branch declares `DTS_DIR ?= $(CURDIR)/dts`, preserving the local default while supporting the system-owned DTS directory. The system repository NC consumer has been updated to stage and pass its own DTS directory. This interface is implemented on the coordinated refactor branches; the cross-repository PRs still require review before merge.
-- RKNN Runtime license display/interactive acceptance, pinned ARM64 artifact acquisition, integrity verification, install/uninstall/status tooling. The user-consented installer is implemented; the C API smoke test and driver/Runtime compatibility validation remain pending.
+- RKNN Runtime license display/interactive acceptance, pinned ARM64 artifact acquisition, integrity verification, install/uninstall/status tooling. The user-consented installer is implemented; the model-backed C API initialization/query/destroy smoke-test tool is implemented but not executed; driver/Runtime compatibility validation remains pending.
 
 ### Not owned here
 
