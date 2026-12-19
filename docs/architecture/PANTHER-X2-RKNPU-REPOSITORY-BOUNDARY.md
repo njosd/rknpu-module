@@ -72,7 +72,7 @@ Do not add a guessed repository-wide license. Before release, audit the origin a
 
 ## 6. Build and validation scope
 
-The current `.github/workflows/build.yml` builds the module against DietPi OrangePi 3B kernel headers. It is useful as a driver build smoke test, but it does **not** prove compatibility with Panther X2 Armbian Linux 6.1.195.
+The `.github/workflows/build.yml` runs Runtime-tool and Makefile static validation on push/PR. Its optional generic OrangePi 3B/DietPi module smoke build is manual `workflow_dispatch` only; it does **not** prove compatibility with Panther X2 Armbian Linux 6.1.195.
 
 The NC target currently pins:
 - Kernel source: `13199b9faf2472900137cfd7384a8ad4c26c1293` (Linux 6.1.195).
