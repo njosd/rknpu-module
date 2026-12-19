@@ -23,14 +23,17 @@ OVERLAY_SRCS := $(addprefix $(DTS_DIR)/,$(addsuffix .dts,$(OVERLAY_NAMES)))
 OVERLAY_DTBOS := $(addprefix $(DTS_DIR)/,$(addsuffix .dtbo,$(OVERLAY_NAMES)))
 OVERLAY_PP := $(addsuffix .preprocessed,$(OVERLAY_SRCS))
 
-.PHONY: all clean install dtbo install-dtbo
+.PHONY: all clean clean-module install dtbo install-dtbo
 
 all:
 	$(MAKE) ARCH=$(ARCH) CROSS_COMPILE=$(CROSS_COMPILE) -C $(KDIR) M=$(CURDIR) modules
 
-clean:
-	$(MAKE) ARCH=$(ARCH) CROSS_COMPILE=$(CROSS_COMPILE) -C $(KDIR) M=$(CURDIR) clean
+clean: clean-module
 	rm -f $(OVERLAY_PP) $(OVERLAY_DTBOS)
+
+# Remove module build outputs without touching externally staged overlay outputs.
+clean-module:
+	$(MAKE) ARCH=$(ARCH) CROSS_COMPILE=$(CROSS_COMPILE) -C $(KDIR) M=$(CURDIR) clean
 
 install:
 	$(MAKE) ARCH=$(ARCH) CROSS_COMPILE=$(CROSS_COMPILE) -C $(KDIR) M=$(CURDIR) modules_install
