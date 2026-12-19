@@ -2,14 +2,12 @@
 set -Eeuo pipefail
 
 ROOT="${RKNN_RUNTIME_ROOT:-/}"
-PREFIX="${RKNN_RUNTIME_PREFIX:-/usr}"
 STATE_DIR="${ROOT%/}/var/lib/rknn-runtime"
 SOURCE_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 MODEL="${1:?Pass a user-authorized RKNN model path}"
 
 die() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 require_command() { command -v "$1" >/dev/null 2>&1 || die "Required command is missing: $1"; }
-target_path() { printf '%s/%s' "${ROOT%/}" "${1#/}"; }
 read_manifest_value() { sed -n "s/^$1=//p" "$STATE_DIR/manifest" | head -n1; }
 
 [[ "$(uname -m)" == "aarch64" ]] || die "This C API smoke test must run on a 64-bit AArch64 target."
