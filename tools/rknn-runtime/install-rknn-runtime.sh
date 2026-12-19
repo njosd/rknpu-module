@@ -89,6 +89,18 @@ install_runtime() {
     require_command "$cmd"
   done
 
+  local triplet libdir includedir docdir runtime_dst header_dst license_dst
+  triplet="$(multiarch_triplet)"
+  libdir="$(target_path "$PREFIX/lib/$triplet")"
+  includedir="$(target_path "$PREFIX/include/rknn")"
+  docdir="$(target_path "$PREFIX/share/doc/rknn-runtime-$VERSION")"
+  runtime_dst="$libdir/librknnrt.so"
+  header_dst="$includedir/rknn_api.h"
+  license_dst="$docdir/LICENSE"
+
+  [[ ! -e "$STATE_DIR/manifest" ]] || die "A managed Runtime installation already exists; run status/uninstall before reinstalling."
+  [[ ! -e "$runtime_dst" && ! -e "$header_dst" && ! -e "$license_dst" ]] || die "A target Runtime/header/license file already exists; refusing to overwrite files not owned by this installer."
+
   TMP_DIR="$(mktemp -d)"
   fetch_file "$LICENSE_URL" "$TMP_DIR/LICENSE"
   verify_git_blob "$TMP_DIR/LICENSE" "$LICENSE_GIT_BLOB_SHA1" "$LICENSE_SIZE" "RKNN SDK LICENSE"
@@ -104,15 +116,6 @@ install_runtime() {
   readelf -h "$TMP_DIR/librknnrt.so" | grep -Eq 'Class:[[:space:]]+ELF64' || die "Runtime is not ELF64."
   readelf -h "$TMP_DIR/librknnrt.so" | grep -Eq 'Machine:[[:space:]]+AArch64' || die "Runtime is not an AArch64 ELF."
   nm -D --defined-only "$TMP_DIR/librknnrt.so" | grep -Eq '[[:space:]]rknn_init(@@[^[:space:]]+)?$' || die "Runtime does not export rknn_init."
-
-  local triplet libdir includedir docdir runtime_dst header_dst license_dst
-  triplet="$(multiarch_triplet)"
-  libdir="$(target_path "$PREFIX/lib/$triplet")"
-  includedir="$(target_path "$PREFIX/include/rknn")"
-  docdir="$(target_path "$PREFIX/share/doc/rknn-runtime-$VERSION")"
-  runtime_dst="$libdir/librknnrt.so"
-  header_dst="$includedir/rknn_api.h"
-  license_dst="$docdir/LICENSE"
 
   mkdir -p "$libdir" "$includedir" "$docdir" "$STATE_DIR"
   install -m 0755 "$TMP_DIR/librknnrt.so" "$runtime_dst"
