@@ -75,7 +75,7 @@ The tool must be run manually by the device owner and must never run from the or
 
 - Confirm Runtime 2.5.0 compatibility with the NC driver pin `30c0facabe8a7bd44dfa821bdc9b034c53b8483a`; current compatibility is UNVERIFIED.
 - After the user personally accepts the license and runs the installer, capture the resulting local SHA-256 and inspect ELF metadata; a repository-wide fixed SHA-256 pin remains pending that authorized retrieval.
-- Build and run a minimal C API smoke test on Panther X2 with the same driver/runtime pair.
+- Run the model-backed C API initialization/query/destroy smoke test on Panther X2 using a user-authorized RKNN model and the same driver/runtime pair.
 - Run an actual model inference test using a user-authorized RKNN model; no model binary/hash is pinned yet.
 
 ## Official references
