@@ -22,7 +22,7 @@ The NPU repository owns the driver implementation, kernel API compatibility, mod
 - Driver-side compatibility headers under `src/include/compat/`.
 - Driver kernel API adaptation: DRM GEM, DMA, IOMMU, IRQ, job, reset, runtime PM, devfreq/OPP, and module lifecycle.
 - Driver-only build checks, module metadata checks, compatibility matrix, and release provenance.
-- Generic overlay compilation / merge / structural validation tooling. The Makefile refactor branch now declares `DTS_DIR ?= $(CURDIR)/dts`, preserving the local default while supporting the system-owned DTS directory. The system repository NC consumer has already been updated to stage and pass its own DTS directory; the Makefile change is awaiting review/merge and source-pin coordination.
+- Generic overlay compilation / merge / structural validation tooling. The Makefile refactor branch declares `DTS_DIR ?= $(CURDIR)/dts`, preserving the local default while supporting the system-owned DTS directory. The system repository NC consumer has been updated to stage and pass its own DTS directory. This interface is implemented on the coordinated refactor branches; the cross-repository PRs still require review before merge.
 - RKNN Runtime acquisition, license acceptance, integrity verification, install/uninstall/status tooling, and C API smoke tests only after official distribution terms and ARM64 artifacts are verified.
 
 ### Not owned here
@@ -44,7 +44,7 @@ These are **board/platform data**, not generic RKNPU driver code. They contain P
 
 For the final repository boundary, the authoritative Panther X2 DTS source belongs in `njosd/panther-x2-armbian` (for example, a board-owned `config/armbian/dts/panther-x2/` namespace). This repository may provide generic DT overlay build/merge/validation helpers that consume board DTS as explicit input.
 
-Do not remove or relocate the three current overlay files until the system repository NC package builder has been changed to consume the system-owned copies and its exact blob/hash checks, tests, and provenance are updated. The system repository now owns copies under `config/armbian/dts/panther-x2/`, records their SHA256, stages them into Armbian userpatches, and passes that directory as `DTS_DIR` to this repository's Makefile. The current NC driver source pin remains `30c0fac...`; the NPU refactor branch makes the external `DTS_DIR` default explicit with `?=`. Keep the old NPU-repository DTS files until the full NC build and provenance pass, then archive them in a coordinated change.
+Do not remove or relocate the three current overlay files until the system repository NC package builder consumes the system-owned copies and its exact hash checks, tests, and provenance are validated by the full NC build. The system repository now owns the active copies under `config/armbian/dts/panther-x2/`, records their SHA256, stages them into Armbian userpatches, and passes that directory as `DTS_DIR` to this repository's Makefile. The current NC driver source pin remains `30c0fac...`. The old `dts/` files here are transitional compatibility copies, not the authoritative Panther X2 DTS source; keep them until the full NC build and provenance pass, then archive them in a coordinated change.
 
 ## 4. Driver vs RKNN Runtime
 
@@ -90,7 +90,7 @@ A module build against 6.1.194 or an OrangePi 3B edge kernel is not evidence of 
 | `src/` | Driver implementation | Keep here; maintain API compatibility |
 | `src/include/compat/` | Driver compatibility layer | Keep here; document kernel-version scope |
 | `Kbuild`, `Makefile`, `dkms.conf` | Driver build interface | Keep here; test reproducibly |
-| `dts/*.dts` | Panther X2 board-specific data | Transitional; migrate source-of-truth to system repository only after NC consumer is updated |
+| `dts/*.dts` | Transitional compatibility copies of Panther X2 board-specific data | Keep until full NC build/provenance passes; then archive in coordinated change |
 | `docs/development/` | Driver engineering history | Preserve; mark superseded notes clearly |
 | `PLAN.md` | Historical broad porting plan | Preserve, but do not treat as current NC execution authority |
 | `.github/workflows/build.yml` | Generic OrangePi 3B/DietPi module smoke build | Keep distinct from Panther X2 NC validation |
@@ -100,6 +100,6 @@ A module build against 6.1.194 or an OrangePi 3B edge kernel is not evidence of 
 
 - No source file or overlay is deleted merely to make the tree look cleaner.
 - No driver commit is changed without updating the system repository's exact source pin and regression tests.
-- No board DTS is moved until the NC system package builder and provenance contract are migrated in the same coordinated change.
+- System repository is now the authoritative board DTS source; legacy copies remain here only for backward compatibility until full NC build/provenance acceptance.
 - No full NC image build is used as a substitute for driver unit/static checks.
 - No hardware is modified by this repository workflow.
