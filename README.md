@@ -15,7 +15,7 @@ See [Panther X2 RKNPU repository boundary](docs/architecture/PANTHER-X2-RKNPU-RE
 - Driver source candidate: `30c0facabe8a7bd44dfa821bdc9b034c53b8483a`.
 - Historical validation exists against Armbian Linux 6.1.194.
 - That historical result does **not** establish compatibility with the Panther X2 NC target Linux 6.1.195.
-- The current generic `.github/workflows/build.yml` smoke build targets DietPi OrangePi 3B kernel headers; it is not the Panther X2 NC end-to-end validation.
+- The generic OrangePi 3B/DietPi module smoke build is now manual `workflow_dispatch` only; ordinary push/PR CI validates Runtime tooling and Makefile contracts without launching an unrelated kernel build. It is not Panther X2 NC end-to-end validation.
 
 ## Driver and Runtime are separate
 
