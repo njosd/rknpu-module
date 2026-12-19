@@ -35,3 +35,11 @@ For Panther X2 NC acceptance, use the pinned system workflow and same-build Kern
 ## RKNN Runtime
 
 The RKNN Runtime is a separate device-side C/C++ component; it is not the kernel driver and is not included in the NPU kernel module package. The v2.5.0 upstream license does not clearly authorize redistribution of the original unmodified Runtime binary, so this repository does not vendor or package it. See [the Runtime license and installation boundary](docs/runtime/RKNN-RUNTIME-LICENSE-AND-INSTALL.md) before any user-consented direct download or device installation.
+
+After the device owner has accepted the license, installed the Runtime locally, and supplied an authorized RKNN model, the model-backed C API smoke test can be run with:
+
+```sh
+tools/rknn-runtime/smoke-test-rknn-runtime.sh /path/to/authorized-model.rknn
+```
+
+The smoke test initializes the model, queries SDK/driver versions, and destroys the context; it does not run inference.
