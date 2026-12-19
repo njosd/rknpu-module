@@ -19,7 +19,7 @@ See [Panther X2 RKNPU repository boundary](docs/architecture/PANTHER-X2-RKNPU-RE
 
 ## Driver and Runtime are separate
 
-This repository provides the kernel driver and a user-consented RKNN Runtime acquisition/install tool. The installer is implemented but has not been executed; no Runtime binary is vendored or packaged. The C API smoke test and driver/Runtime compatibility validation remain pending. Installing `rknpu.ko` alone does not provide the complete userspace NPU stack.
+This repository provides the kernel driver and a user-consented RKNN Runtime acquisition/install tool. The installer is implemented but has not been executed; no Runtime binary is vendored or packaged. A model-backed C API initialization/query/destroy smoke-test tool is implemented but has not been executed; it requires a user-authorized RKNN model. Driver/Runtime compatibility validation remains pending. Installing `rknpu.ko` alone does not provide the complete userspace NPU stack.
 
 ## Build
 
