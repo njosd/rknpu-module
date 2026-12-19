@@ -22,7 +22,7 @@ The NPU repository owns the driver implementation, kernel API compatibility, mod
 - Driver-side compatibility headers under `src/include/compat/`.
 - Driver kernel API adaptation: DRM GEM, DMA, IOMMU, IRQ, job, reset, runtime PM, devfreq/OPP, and module lifecycle.
 - Driver-only build checks, module metadata checks, compatibility matrix, and release provenance.
-- Generic overlay compilation / merge / structural validation tooling, once separated from board data.
+- Generic overlay compilation / merge / structural validation tooling. The Makefile now accepts an external `DTS_DIR` while defaulting to the repository's local `dts/` directory; the system repository has not yet switched NC to this external input.
 - RKNN Runtime acquisition, license acceptance, integrity verification, install/uninstall/status tooling, and C API smoke tests only after official distribution terms and ARM64 artifacts are verified.
 
 ### Not owned here
