@@ -22,7 +22,7 @@ The NPU repository owns the driver implementation, kernel API compatibility, mod
 - Driver-side compatibility headers under `src/include/compat/`.
 - Driver kernel API adaptation: DRM GEM, DMA, IOMMU, IRQ, job, reset, runtime PM, devfreq/OPP, and module lifecycle.
 - Driver-only build checks, module metadata checks, compatibility matrix, and release provenance.
-- Generic overlay compilation / merge / structural validation tooling. The Makefile now accepts an external `DTS_DIR` while defaulting to the repository's local `dts/` directory; the system repository has not yet switched NC to this external input.
+- Generic overlay compilation / merge / structural validation tooling. The Makefile refactor branch now declares `DTS_DIR ?= $(CURDIR)/dts`, preserving the local default while supporting the system-owned DTS directory. The system repository NC consumer has already been updated to stage and pass its own DTS directory; the Makefile change is awaiting review/merge and source-pin coordination.
 - RKNN Runtime acquisition, license acceptance, integrity verification, install/uninstall/status tooling, and C API smoke tests only after official distribution terms and ARM64 artifacts are verified.
 
 ### Not owned here
@@ -44,7 +44,7 @@ These are **board/platform data**, not generic RKNPU driver code. They contain P
 
 For the final repository boundary, the authoritative Panther X2 DTS source belongs in `njosd/panther-x2-armbian` (for example, a board-owned `config/armbian/dts/panther-x2/` namespace). This repository may provide generic DT overlay build/merge/validation helpers that consume board DTS as explicit input.
 
-Do not remove or relocate the three current overlay files until the system repository NC package builder has been changed to consume the system-owned copies and its exact blob/hash checks, tests, and provenance are updated. The NC system workflow currently pins this repository commit and these overlay blob identities; changing them prematurely would break the current input contract.
+Do not remove or relocate the three current overlay files until the system repository NC package builder has been changed to consume the system-owned copies and its exact blob/hash checks, tests, and provenance are updated. The system repository now owns copies under `config/armbian/dts/panther-x2/`, records their SHA256, stages them into Armbian userpatches, and passes that directory as `DTS_DIR` to this repository's Makefile. The current NC driver source pin remains `30c0fac...`; the NPU refactor branch makes the external `DTS_DIR` default explicit with `?=`. Keep the old NPU-repository DTS files until the full NC build and provenance pass, then archive them in a coordinated change.
 
 ## 4. Driver vs RKNN Runtime
 
