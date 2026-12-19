@@ -26,6 +26,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Validate user-consented RKNN Runtime installer
+        run: |
+          set -euo pipefail
+          bash -n tools/rknn-runtime/install-rknn-runtime.sh
+          grep -Fq 'RKNN SDK LICENSE v2.5.0' tools/rknn-runtime/install-rknn-runtime.sh
+          grep -Fq 'ACCEPT RKNN SDK LICENSE v2.5.0' tools/rknn-runtime/install-rknn-runtime.sh
+          grep -Fq 'RUNTIME_GIT_BLOB_SHA1="1893dd0025a39b4c466f1bdfe99d5ab88e33a5ce"' tools/rknn-runtime/install-rknn-runtime.sh
+          grep -Fq 'HEADER_GIT_BLOB_SHA1="0cc4fce2ed7e688d9497859288ccc277469d58a5"' tools/rknn-runtime/install-rknn-runtime.sh
+          grep -Fq 'verify_git_blob "$TMP_DIR/librknnrt.so"' tools/rknn-runtime/install-rknn-runtime.sh
+          grep -Fq 'verify_git_blob "$TMP_DIR/rknn_api.h"' tools/rknn-runtime/install-rknn-runtime.sh
+          ! grep -R -n 'librknnrt.so' debian/
+
       - name: Install Armbian kernel headers (DietPi apt)
         env:
           FLAVOR: ${{ github.event.inputs.kernel_flavor || matrix.flavor }}
