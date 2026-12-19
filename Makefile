@@ -16,7 +16,8 @@ else
   CROSS_COMPILE ?= aarch64-linux-gnu-
 endif
 
-DTS_DIR := $(CURDIR)/dts
+# Override DTS_DIR when a board-owned DTS source directory is supplied by the system repository.
+DTS_DIR ?= $(CURDIR)/dts
 OVERLAY_NAMES := rk3566-rknpu-overlay rk3566-rknpu-iommu-overlay rk3566-rknpu-opp-overlay
 OVERLAY_SRCS := $(addprefix $(DTS_DIR)/,$(addsuffix .dts,$(OVERLAY_NAMES)))
 OVERLAY_DTBOS := $(addprefix $(DTS_DIR)/,$(addsuffix .dtbo,$(OVERLAY_NAMES)))
