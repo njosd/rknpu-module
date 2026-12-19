@@ -23,7 +23,7 @@ The NPU repository owns the driver implementation, kernel API compatibility, mod
 - Driver kernel API adaptation: DRM GEM, DMA, IOMMU, IRQ, job, reset, runtime PM, devfreq/OPP, and module lifecycle.
 - Driver-only build checks, module metadata checks, compatibility matrix, and release provenance.
 - Generic overlay compilation / merge / structural validation tooling. The Makefile refactor branch declares `DTS_DIR ?= $(CURDIR)/dts`, preserving the local default while supporting the system-owned DTS directory. The system repository NC consumer has been updated to stage and pass its own DTS directory. This interface is implemented on the coordinated refactor branches; the cross-repository PRs still require review before merge.
-- RKNN Runtime acquisition, license acceptance, integrity verification, install/uninstall/status tooling, and C API smoke tests only after official distribution terms and ARM64 artifacts are verified.
+- RKNN Runtime license display/interactive acceptance, pinned ARM64 artifact acquisition, integrity verification, install/uninstall/status tooling. The user-consented installer is implemented; the C API smoke test and driver/Runtime compatibility validation remain pending.
 
 ### Not owned here
 
@@ -55,14 +55,14 @@ The kernel driver does not include the RKNN userspace Runtime.
 - Toolkit2 and Lite2 are separate SDK layers and are not substitutes for the device C/C++ Runtime.
 - A valid NPU stack acceptance requires both a compatible loaded kernel driver and a matching ARM64 Runtime, plus a C API smoke test.
 
-Current repository status: no Runtime binary, Runtime downloader/installer, license acceptance flow, or C API smoke test is present in this branch. Do not claim that the current driver package provides the complete userspace NPU stack.
+Current repository status: `tools/rknn-runtime/install-rknn-runtime.sh` implements a user-consented, pinned-source acquisition and local install/uninstall/status workflow. It has not been executed, and no Runtime binary is present in this repository or public CI Artifacts. The C API smoke test and exact driver/Runtime compatibility validation remain unimplemented. Do not claim that the current driver package provides the complete userspace NPU stack.
 
-Before adding Runtime support:
-1. Verify the official license text and the specific ARM64 distribution terms.
-2. Determine whether user-initiated download after license acceptance is required.
-3. Pin the official source/release identity and calculate SHA256 for each actual binary/header file.
-4. Implement safe install/uninstall/status behavior and a C API smoke test.
-5. Keep restricted binaries out of public repository history and public CI artifacts unless redistribution is explicitly permitted.
+Remaining Runtime work:
+1. After the device owner explicitly authorizes it, run the installer directly on the target device; this is not part of CI or the image build.
+2. Capture and independently verify the resulting local SHA256 and ELF metadata; do not invent a SHA256 from the Git blob SHA1.
+3. Add a C API symbol/load smoke test that uses the locally installed Runtime without downloading or uploading it in CI.
+4. Validate the exact driver/Runtime pair on Panther X2, then run a user-authorized model inference test.
+5. Keep restricted binaries out of public repository history, public CI artifacts, NPU DEBs, and public images unless redistribution is explicitly permitted.
 
 ## 5. License status
 
@@ -94,7 +94,7 @@ A module build against 6.1.194 or an OrangePi 3B edge kernel is not evidence of 
 | `docs/development/` | Driver engineering history | Preserve; mark superseded notes clearly |
 | `PLAN.md` | Historical broad porting plan | Preserve, but do not treat as current NC execution authority |
 | `.github/workflows/build.yml` | Generic OrangePi 3B/DietPi module smoke build | Keep distinct from Panther X2 NC validation |
-| RKNN Runtime support | Not implemented here | Research license/source first |
+| RKNN Runtime support | User-consented installer implemented; not executed; C API smoke/compatibility pending | Keep binary local; implement smoke test and device validation |
 
 ## 8. Migration safety
 
