@@ -1,4 +1,4 @@
-name: Build rknpu.ko
+name: RKNPU tooling validation and generic module smoke build
 
 on:
   push:
@@ -8,27 +8,59 @@ on:
   workflow_dispatch:
     inputs:
       kernel_flavor:
-        description: 'Armbian kernel flavor'
+        description: 'Generic DietPi OrangePi 3B kernel flavor (not Panther X2 NC validation)'
         required: true
         default: 'edge'
         type: choice
         options: [edge, current]
 
 jobs:
-  build:
-    name: Build (${{ matrix.flavor }}-rockchip64)
-    runs-on: ubuntu-24.04-arm
-    strategy:
-      fail-fast: false
-      matrix:
-        flavor: [edge]
-
+  validate-tools:
+    name: Validate Runtime tools and Makefile contracts
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install Armbian kernel headers (DietPi apt)
+      - name: Validate Runtime tools and module/overlay cleanup contract
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash -n tools/rknn-runtime/install-rknn-runtime.sh
+          bash -n tools/rknn-runtime/smoke-test-rknn-runtime.sh
+          grep -Fq 'rknn_init(&context' tools/rknn-runtime/rknn-runtime-smoke.c
+          grep -Fq 'RKNN_QUERY_SDK_VERSION' tools/rknn-runtime/rknn-runtime-smoke.c
+          grep -Fq 'rknn_destroy(context)' tools/rknn-runtime/rknn-runtime-smoke.c
+          grep -Fq 'sha256sum "$runtime_path"' tools/rknn-runtime/smoke-test-rknn-runtime.sh
+          grep -Fq 'sha256sum "$header_path"' tools/rknn-runtime/smoke-test-rknn-runtime.sh
+          grep -Fq 'RKNN SDK LICENSE v2.5.0' tools/rknn-runtime/install-rknn-runtime.sh
+          grep -Fq 'ACCEPT RKNN SDK LICENSE v2.5.0' tools/rknn-runtime/install-rknn-runtime.sh
+          grep -Fq 'RUNTIME_GIT_BLOB_SHA1="1893dd0025a39b4c466f1bdfe99d5ab88e33a5ce"' tools/rknn-runtime/install-rknn-runtime.sh
+          grep -Fq 'HEADER_GIT_BLOB_SHA1="0cc4fce2ed7e688d9497859288ccc277469d58a5"' tools/rknn-runtime/install-rknn-runtime.sh
+          grep -Fq 'LICENSE_GIT_BLOB_SHA1="fea68d235d6f24667bcb09fe78c0166ae8dd1ba4"' tools/rknn-runtime/install-rknn-runtime.sh
+          grep -Fq '[[ -t 0 ]]' tools/rknn-runtime/install-rknn-runtime.sh
+          grep -Fq 'verify_git_blob "$TMP_DIR/LICENSE"' tools/rknn-runtime/install-rknn-runtime.sh
+          ! grep -Fq 'RKNN_SDK_LICENSE_ACCEPTED' tools/rknn-runtime/install-rknn-runtime.sh
+          license_gate_line="$(grep -n 'show_license_and_accept "$TMP_DIR/LICENSE"' tools/rknn-runtime/install-rknn-runtime.sh | cut -d: -f1)"
+          runtime_download_line="$(grep -n 'fetch_file "$RUNTIME_URL"' tools/rknn-runtime/install-rknn-runtime.sh | cut -d: -f1)"
+          [[ -n "$license_gate_line" && -n "$runtime_download_line" && "$license_gate_line" -lt "$runtime_download_line" ]]
+          ! grep -Fq 'rknn_server' tools/rknn-runtime/install-rknn-runtime.sh
+          grep -Fq 'verify_git_blob "$TMP_DIR/librknnrt.so"' tools/rknn-runtime/install-rknn-runtime.sh
+          grep -Fq 'verify_git_blob "$TMP_DIR/rknn_api.h"' tools/rknn-runtime/install-rknn-runtime.sh
+          grep -Fq 'DTS_DIR ?= $(CURDIR)/dts' Makefile
+          grep -Fq 'clean: clean-module' Makefile
+          grep -Fq 'clean-module:' Makefile
+          grep -Fq 'rm -f $(OVERLAY_PP) $(OVERLAY_DTBOS)' Makefile
+
+  generic-module-smoke:
+    name: Generic module smoke (${{ github.event.inputs.kernel_flavor || 'edge' }}-rockchip64)
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install generic DietPi OrangePi 3B kernel headers
         env:
-          FLAVOR: ${{ github.event.inputs.kernel_flavor || matrix.flavor }}
+          FLAVOR: ${{ github.event.inputs.kernel_flavor || 'edge' }}
         run: |
           set -euo pipefail
           sudo install -m 0755 -d /etc/apt/keyrings
@@ -39,9 +71,10 @@ jobs:
           sudo apt-get install -y --no-install-recommends \
             "linux-headers-${FLAVOR}-rockchip64" build-essential bc
 
-      - name: Build rknpu.ko
+      - name: Build rknpu.ko against generic headers
         run: |
-          KVER=$(basename /usr/src/linux-headers-*-rockchip64 | sed 's/^linux-headers-//')
+          set -euo pipefail
+          KVER="$(basename /usr/src/linux-headers-*-rockchip64 | sed 's/^linux-headers-//')"
           echo "KVER=$KVER" >> "$GITHUB_ENV"
           make -j"$(nproc)" KDIR="/usr/src/linux-headers-${KVER}"
 
@@ -50,10 +83,10 @@ jobs:
           file rknpu.ko
           modinfo rknpu.ko | grep -E '^(name|vermagic|description|license|depends):'
 
-      - name: Upload artifact
+      - name: Upload generic smoke artifact
         uses: actions/upload-artifact@v4
         with:
-          name: rknpu-${{ env.KVER }}
+          name: rknpu-generic-${{ env.KVER }}
           path: |
             rknpu.ko
             Module.symvers

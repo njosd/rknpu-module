@@ -1,3 +1,7 @@
+> **历史迁移记录（状态更新 2026-12-19）**：本文下方的 PR #3 Draft / candidate branch 描述已过时。PR #3 已合并，当前系统集成 driver pin 为 `30c0facabe8a7bd44dfa821bdc9b034c53b8483a`。本文记录的 NB #44 / Linux 6.1.194 构建和 overlay 验证仅为历史证据，不代表 Panther X2 NC Linux 6.1.195 已通过。当前仓库边界以 `docs/architecture/PANTHER-X2-RKNPU-REPOSITORY-BOUNDARY.md` 为准。
+
+---
+
 # Panther RKNPU patch migration
 
 ## Current closeout addendum — 2026-12-17
