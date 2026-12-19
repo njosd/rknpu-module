@@ -12,6 +12,8 @@ readonly RUNTIME_GIT_BLOB_SHA1="1893dd0025a39b4c466f1bdfe99d5ab88e33a5ce"
 readonly RUNTIME_SIZE="8189368"
 readonly HEADER_GIT_BLOB_SHA1="0cc4fce2ed7e688d9497859288ccc277469d58a5"
 readonly HEADER_SIZE="36524"
+readonly LICENSE_GIT_BLOB_SHA1="fea68d235d6f24667bcb09fe78c0166ae8dd1ba4"
+readonly LICENSE_SIZE="7605"
 readonly ACCEPT_PHRASE="ACCEPT RKNN SDK LICENSE v2.5.0"
 
 ROOT="${RKNN_RUNTIME_ROOT:-/}"
@@ -72,8 +74,11 @@ show_license_and_accept() {
 
 license_only() {
   require_command curl
+  require_command git
+  require_command stat
   TMP_DIR="$(mktemp -d)"
   fetch_file "$LICENSE_URL" "$TMP_DIR/LICENSE"
+  verify_git_blob "$TMP_DIR/LICENSE" "$LICENSE_GIT_BLOB_SHA1" "$LICENSE_SIZE" "RKNN SDK LICENSE"
   cat "$TMP_DIR/LICENSE"
 }
 
@@ -86,6 +91,7 @@ install_runtime() {
 
   TMP_DIR="$(mktemp -d)"
   fetch_file "$LICENSE_URL" "$TMP_DIR/LICENSE"
+  verify_git_blob "$TMP_DIR/LICENSE" "$LICENSE_GIT_BLOB_SHA1" "$LICENSE_SIZE" "RKNN SDK LICENSE"
   show_license_and_accept "$TMP_DIR/LICENSE"
 
   log "License accepted interactively; downloading the pinned ARM64 Runtime and header."
@@ -124,6 +130,8 @@ version=$VERSION
 source_repository=airockchip/rknn-toolkit2
 source_tag=v$VERSION
 source_commit=$TAG_COMMIT
+license_git_blob_sha1=$LICENSE_GIT_BLOB_SHA1
+license_size=$LICENSE_SIZE
 runtime_git_blob_sha1=$RUNTIME_GIT_BLOB_SHA1
 runtime_size=$RUNTIME_SIZE
 runtime_sha256=$runtime_sha256
