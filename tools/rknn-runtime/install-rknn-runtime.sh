@@ -115,7 +115,7 @@ install_runtime() {
 
   readelf -h "$TMP_DIR/librknnrt.so" | grep -Eq 'Class:[[:space:]]+ELF64' || die "Runtime is not ELF64."
   readelf -h "$TMP_DIR/librknnrt.so" | grep -Eq 'Machine:[[:space:]]+AArch64' || die "Runtime is not an AArch64 ELF."
-  nm -D --defined-only "$TMP_DIR/librknnrt.so" | grep -E '[[:space:]]rknn_init(@@[^[:space:]]+)?
+  nm -D --defined-only "$TMP_DIR/librknnrt.so" | grep -E '[[:space:]]rknn_init' >/dev/null || die "Runtime does not export rknn_init."
 
   mkdir -p "$libdir" "$includedir" "$docdir" "$STATE_DIR"
   install -m 0755 "$TMP_DIR/librknnrt.so" "$runtime_dst"
