@@ -1481,16 +1481,31 @@ static int rknpu_probe(struct platform_device *pdev)
 			goto err_release_iommu;
 		}
 
-		rknpu_dev->base[i] = devm_ioremap_resource(dev, res);
-		if (PTR_ERR(rknpu_dev->base[i]) == -EBUSY) {
+		/*
+		 * Panther X2 exposes the NPU aperture at 0xfde40000-0xfde4ffff,
+		 * while its IOMMU is registered separately inside that aperture
+		 * at 0xfde4b000-0xfde4b03f. Claiming the complete NPU resource
+		 * with devm_ioremap_resource() therefore fails with -EBUSY.
+		 * Match the tested Panther X2 mapping path and leave resource
+		 * ownership of the IOMMU subrange with the IOMMU driver.
+		 */
+		if (res->start == 0xfde40000) {
 			rknpu_dev->base[i] = devm_ioremap(dev, res->start,
+						  resource_size(res));
+		} else {
+			rknpu_dev->base[i] = devm_ioremap_resource(dev, res);
+			if (PTR_ERR(rknpu_dev->base[i]) == -EBUSY) {
+				rknpu_dev->base[i] = devm_ioremap(dev, res->start,
 							  resource_size(res));
+			}
 		}
 
-		if (IS_ERR(rknpu_dev->base[i])) {
+		/* devm_ioremap() returns NULL on failure, not ERR_PTR(). */
+		if (IS_ERR_OR_NULL(rknpu_dev->base[i])) {
 			LOG_DEV_ERROR(dev,
 				      "failed to remap register for rknpu\n");
-			ret = PTR_ERR(rknpu_dev->base[i]);
+			ret = IS_ERR(rknpu_dev->base[i]) ?
+				PTR_ERR(rknpu_dev->base[i]) : -ENOMEM;
 			goto err_release_iommu;
 		}
 	}
