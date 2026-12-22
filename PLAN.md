@@ -1,3 +1,7 @@
+> **历史规划文件（2026-12-19 状态说明）**：本文最初针对 OrangePi 3B / Armbian 6.19 的驱动移植探索，不是当前 Panther X2 NC 的执行计划。当前仓库职责和 DTS / Runtime 边界以 `docs/architecture/PANTHER-X2-RKNPU-REPOSITORY-BOUNDARY.md` 为准；NB/NC 构建顺序和系统验收以 `njosd/panther-x2-armbian` 的 `docs/00-project/EXECUTION-CONTROL-PLAN.md` 为准。本文保留作技术历史，不得覆盖当前 6.1.195 NC pin 或验收状态。
+
+---
+
 # RKNPU 驱动移植到 Armbian 6.19 主线内核计划
 
 ## 1. 项目概述
