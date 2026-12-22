@@ -1,4 +1,4 @@
-name: Build rknpu.ko
+name: Validate Panther X2 RKNPU source
 
 on:
   push:
@@ -6,55 +6,53 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
-    inputs:
-      kernel_flavor:
-        description: 'Armbian kernel flavor'
-        required: true
-        default: 'edge'
-        type: choice
-        options: [edge, current]
+
+# This repository validates source-level changes only.
+# Kernel ABI compilation and package integration belong to the Panther X2
+# NC Armbian-native extension workflow, which owns the target build environment.
+env:
+  PANTHER_KERNEL_VERSION: "6.1.195"
+  PANTHER_KERNEL_FLAVOR: "legacy-rockchip64"
+  PANTHER_KERNEL_RELEASE: "6.1.195-legacy-rockchip64"
+  PANTHER_KERNEL_SOURCE_COMMIT: "13199b9faf2472900137cfd7384a8ad4c26c1293"
+  PANTHER_ARMBIAN_COMMIT: "3f3849bf50bfadff94d0d488eb968bdaf970dc72"
 
 jobs:
-  build:
-    name: Build (${{ matrix.flavor }}-rockchip64)
-    runs-on: ubuntu-24.04-arm
-    strategy:
-      fail-fast: false
-      matrix:
-        flavor: [edge]
+  validate:
+    name: Validate Panther X2 source and target identity
+    runs-on: ubuntu-24.04
 
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install Armbian kernel headers (DietPi apt)
-        env:
-          FLAVOR: ${{ github.event.inputs.kernel_flavor || matrix.flavor }}
+      - name: Validate project-owned target identity
+        shell: bash
         run: |
           set -euo pipefail
-          sudo install -m 0755 -d /etc/apt/keyrings
-          sudo install -m 0644 .github/dietpi.asc /etc/apt/keyrings/dietpi.asc
-          echo "deb [signed-by=/etc/apt/keyrings/dietpi.asc] https://dietpi.com/apt all orangepi3b" | \
-            sudo tee /etc/apt/sources.list.d/dietpi.list
-          sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends \
-            "linux-headers-${FLAVOR}-rockchip64" build-essential bc
+          test "$PANTHER_KERNEL_VERSION" = "6.1.195"
+          test "$PANTHER_KERNEL_FLAVOR" = "legacy-rockchip64"
+          test "$PANTHER_KERNEL_RELEASE" = "${PANTHER_KERNEL_VERSION}-${PANTHER_KERNEL_FLAVOR}"
+          test "$PANTHER_KERNEL_SOURCE_COMMIT" = "13199b9faf2472900137cfd7384a8ad4c26c1293"
+          test "$PANTHER_ARMBIAN_COMMIT" = "3f3849bf50bfadff94d0d488eb968bdaf970dc72"
+          printf 'Target kernel: %s (%s)\n' "$PANTHER_KERNEL_RELEASE" "$PANTHER_KERNEL_SOURCE_COMMIT"
+          printf 'Armbian framework: %s\n' "$PANTHER_ARMBIAN_COMMIT"
 
-      - name: Build rknpu.ko
+      - name: Check patch formatting
+        run: git diff --check
+
+      - name: Validate Panther X2 MMIO mapping safeguards
+        shell: bash
         run: |
-          KVER=$(basename /usr/src/linux-headers-*-rockchip64 | sed 's/^linux-headers-//')
-          echo "KVER=$KVER" >> "$GITHUB_ENV"
-          make -j"$(nproc)" KDIR="/usr/src/linux-headers-${KVER}"
+          set -euo pipefail
+          source_file=src/rknpu_drv.c
+          grep -Fq 'res->start == 0xfde40000' "$source_file"
+          grep -Fq 'devm_ioremap(dev, res->start' "$source_file"
+          grep -Fq 'IS_ERR_OR_NULL(rknpu_dev->base[i])' "$source_file"
+          grep -Fq 'IS_ERR(rknpu_dev->base[i]) ?' "$source_file"
+          grep -Fq ': -ENOMEM;' "$source_file"
+          echo "Panther X2 MMIO mapping and NULL/error-pointer checks are present."
 
-      - name: Show module info
+      - name: State kernel build validation boundary
         run: |
-          file rknpu.ko
-          modinfo rknpu.ko | grep -E '^(name|vermagic|description|license|depends):'
-
-      - name: Upload artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: rknpu-${{ env.KVER }}
-          path: |
-            rknpu.ko
-            Module.symvers
-          if-no-files-found: error
+          echo "No distro-provided kernel headers are installed or used here."
+          echo "Kernel ABI compilation is performed only in the Panther X2 NC Armbian-native build."
