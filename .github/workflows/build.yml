@@ -19,6 +19,17 @@ jobs:
         run: |
           set -euo pipefail
           bash -n tools/rknn-runtime/install-rknn-runtime.sh
+          grep -Fq 'nm -D --defined-only "$TMP_DIR/librknnrt.so" | awk ' tools/rknn-runtime/install-rknn-runtime.sh
+          # Regression: with pipefail enabled, the symbol scan must consume the complete nm stream.
+          tmp_nm_dir="$(mktemp -d)"
+          trap 'rm -rf "$tmp_nm_dir"' EXIT
+          cat > "$tmp_nm_dir/nm" <<'NM'
+          #!/usr/bin/env bash
+          printf '%s\n' '0000000000001000 T rknn_init'
+          for ((i=0; i<20000; i++)); do printf '0000000000002000 T filler_symbol_%d\n' "$i"; done
+          NM
+          chmod +x "$tmp_nm_dir/nm"
+          PATH="$tmp_nm_dir:$PATH" nm -D --defined-only fake-runtime.so | awk 'NF >= 3 && $2 == "T" && $3 == "rknn_init" { found=1 } END { exit !found }'
           bash -n tools/rknn-runtime/smoke-test-rknn-runtime.sh
           grep -Fq 'rknn_init(&context' tools/rknn-runtime/rknn-runtime-smoke.c
           grep -Fq 'RKNN_QUERY_SDK_VERSION' tools/rknn-runtime/rknn-runtime-smoke.c
